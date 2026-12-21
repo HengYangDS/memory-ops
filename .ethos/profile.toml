@@ -4,3 +4,32 @@ profile_id = "memory-ops"
 material_paths = [
   "**",
 ]
+
+# ETHOS proves the quality floor on every tracked Python carrier. The static gate runs the
+# shipped isolated Ruff floor (E,F,B,I,UP) over the tree; the behavior gate runs the locked
+# pytest environment over the Hindsight scripts and their tests.
+[proof]
+code_correctness_gates = ["static", "behavior"]
+
+[proof.code_correctness_map]
+behavior = "behavior"
+static-analysis = "static"
+
+[[proof.gates]]
+id = "static"
+kind = "lint"
+providers = ["provider.code-static"]
+asset_classes = ["python-code"]
+dimensions = ["static-analysis"]
+evidence_class = "proof"
+trust_bearing = true
+
+[[proof.gates]]
+id = "behavior"
+kind = "test"
+providers = ["provider.python-behavior"]
+asset_classes = ["python-code", "tests"]
+dimensions = ["behavior", "coverage"]
+evidence_class = "proof"
+trust_bearing = true
+timeout_seconds = 1800
