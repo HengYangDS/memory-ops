@@ -1,6 +1,9 @@
 [protected_refs]
 tags = ["v*"]
 
+[release]
+license = "MIT"
+
 [[publication.peers]]
 id = "github"
 provider = "github"

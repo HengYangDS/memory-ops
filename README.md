@@ -39,3 +39,7 @@ stores, activation and open items.
 
 An edit here is live at once. `mise run check` runs the formatting check over
 Markdown and every unit suite under `hindsight/`.
+
+## License
+
+memory-ops is released under the [MIT License](LICENSE).

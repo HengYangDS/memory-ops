@@ -8,4 +8,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
-- Adopt the ETHOS repository paradigm, declare the GitHub publication peer and release policy.
+- Adopt the ETHOS repository paradigm, declare the GitHub publication peer and release policy, and add the MIT license.
