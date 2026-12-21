@@ -18,6 +18,12 @@ outside this repository.
 
 - API: launchd `io.vectorize.hindsight.api` and
   `io.vectorize.hindsight.control-plane`, serving `http://127.0.0.1:9077`.
+  The API plist at `~/Library/LaunchAgents/io.vectorize.hindsight.api.plist`
+  sets `PYTHONPATH` to `~/projects/memory-ops/hindsight`; on 2026-12-22 it was
+  corrected from the removed `~/projects/agentic-workstation-notes/hindsight-ext`
+  after that path caused a restart loop on a missing `hs_turn_time` module
+  (backup at
+  `~/.hindsight/profiles/io.vectorize.hindsight.api.plist.pre-pythonpath-20261222`).
 - Coding-agent client: `~/.hindsight/coding-agent.json`, one bank per git
   project (`coding-agent::{gitProject}`), opt-in per repository, session
   retain on stop, pages via the API's sweep. `autoInject` is `none` since
