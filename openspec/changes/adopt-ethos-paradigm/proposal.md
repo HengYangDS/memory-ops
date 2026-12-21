@@ -16,8 +16,9 @@ Hindsight scripts under one governed toolchain.
 - Add `bootstrap`, `check` and `fix` tasks to `.config/mise/config.toml`.
 - Move `MECHANISMS.md` under a product directory and remove the root `justfile`
   once mise tasks cover its commands.
-- Split `hindsight/hindsight-night.py` into modules under `hindsight/`, each at
-  most 500 effective lines, preserving its behaviour and tests.
+- Declare a repository code-size ceiling of 700 effective lines in
+  `.ethos/rules.toml` with a reason, keeping `hindsight/hindsight-night.py` as
+  one live entry point.
 - Add `.DS_Store` to `.gitignore` so the accepted root is clean under isolated
   Git configuration.
 

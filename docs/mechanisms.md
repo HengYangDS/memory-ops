@@ -1,3 +1,10 @@
+---
+subject: memory-ops:mechanisms
+role: reference
+state: canonical
+relations: {}
+---
+
 # Memory mechanisms on this host
 
 Inventory as of 2026-12-21. `memory-ops` owns the operations, configuration

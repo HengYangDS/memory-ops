@@ -3,3 +3,6 @@ __pycache__/
 
 # Local evidence and generated output.
 /build/
+
+# Finder metadata.
+.DS_Store

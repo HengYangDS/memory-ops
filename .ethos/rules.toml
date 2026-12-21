@@ -1,0 +1,9 @@
+# hindsight/hindsight-night.py is the single launchd minute-check script (671 lines before
+# formatting, 655 effective lines under ETHOS's ruff configuration). Its control flow stays in
+# one file so the live entry point and its tests keep one namespace; the repository ceiling is
+# raised within the paradigm bound rather than splitting a working scheduling script.
+[paradigm.size]
+code_effective_lines = 700
+
+[paradigm.size.reasons]
+code_effective_lines = "hindsight/hindsight-night.py is the single launchd minute-check entry point; keeping its scheduling, host-queue and Hindsight API flow in one file preserves the live script and its tests, so the repository code ceiling is raised to 700 effective lines within the paradigm bound."

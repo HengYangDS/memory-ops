@@ -7,3 +7,18 @@
 locked = true
 lockfile_platforms = ["macos-arm64"]
 locked_verify_provenance = true
+
+[tasks.bootstrap]
+description = "Install the pinned tools."
+run = "mise install --locked"
+
+[tasks.fix]
+description = "Format Markdown in place."
+run = "prettier --write '**/*.md'"
+
+[tasks.check]
+description = "Check Markdown formatting and run the Hindsight unit suites."
+run = [
+  "prettier --check '**/*.md'",
+  "python3.14 -I -m unittest discover -s hindsight -p 'test_*.py'",
+]

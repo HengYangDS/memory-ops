@@ -45,6 +45,7 @@ Usage: hindsight-night.py <config.toml>                 the minute check (queues
        hindsight-night.py <config.toml> --decide <HH:MM> <pressure> <swap GiB> <pending facts> <state JSON>
                                                         print what the minute check would do; change nothing
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -61,17 +62,29 @@ import urllib.parse
 import urllib.request
 import importlib.util
 
-IDLE_KEYS = {"HINDSIGHT_API_ENABLE_AUTO_CONSOLIDATION": "false", "HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS": "0"}
+IDLE_KEYS = {
+    "HINDSIGHT_API_ENABLE_AUTO_CONSOLIDATION": "false",
+    "HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS": "0",
+}
 PAGES_ON = "HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS"  # removed during a page slice: Hindsight's default sweep
 _spec = importlib.util.spec_from_file_location(
-    "queue_ticket", pathlib.Path.home() / ".local" / "libexec" / "agent" / "queue-ticket.py")
+    "queue_ticket", pathlib.Path.home() / ".local" / "libexec" / "agent" / "queue-ticket.py"
+)
 QUEUE_TICKET = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(QUEUE_TICKET)
 
 
 def load(path: str) -> dict:
     cfg = tomllib.loads(pathlib.Path(path).expanduser().read_text(encoding="utf-8"))
-    for key in ("api_plist", "log", "state", "token_file", "ticket_root", "ticket_log", "ollama_server_log"):
+    for key in (
+        "api_plist",
+        "log",
+        "state",
+        "token_file",
+        "ticket_root",
+        "ticket_log",
+        "ollama_server_log",
+    ):
         cfg[key] = pathlib.Path(cfg[key]).expanduser()
     cfg["path"] = str(pathlib.Path(path).expanduser())
     return cfg
@@ -84,8 +97,12 @@ def log(cfg: dict, line: str) -> None:
 
 
 def readings() -> tuple[str, float | None]:
-    press = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True).stdout.strip()
-    swap_line = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout.split()
+    press = subprocess.run(
+        ["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True
+    ).stdout.strip()
+    swap_line = subprocess.run(
+        ["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True
+    ).stdout.split()
     swap = None
     if "used" in swap_line:
         value = swap_line[swap_line.index("used") + 2]
@@ -161,7 +178,10 @@ def pending_by_bank(cfg: dict) -> dict[str, int]:
     out = {}
     for bank in banks(cfg):
         try:
-            out[bank] = int(api(cfg, "GET", f"/v1/default/banks/{q(bank)}/stats").get("pending_consolidation") or 0)
+            out[bank] = int(
+                api(cfg, "GET", f"/v1/default/banks/{q(bank)}/stats").get("pending_consolidation")
+                or 0
+            )
         except Exception:  # noqa: BLE001 - a transient error counts as nothing pending for that bank
             out[bank] = 0
     return out
@@ -173,10 +193,17 @@ def ops(cfg: dict, kind: str) -> list[tuple[str, str, str]]:
     for bank in banks(cfg):
         for status in ("pending", "processing"):
             try:
-                res = api(cfg, "GET", f"/v1/default/banks/{q(bank)}/operations?status={status}&type={kind}&limit=100")
+                res = api(
+                    cfg,
+                    "GET",
+                    f"/v1/default/banks/{q(bank)}/operations?status={status}&type={kind}&limit=100",
+                )
             except Exception:  # noqa: BLE001
                 continue
-            found += [(bank, o.get("operation_id") or o.get("id"), status) for o in res.get("operations", [])]
+            found += [
+                (bank, o.get("operation_id") or o.get("id"), status)
+                for o in res.get("operations", [])
+            ]
     return found
 
 
@@ -220,7 +247,9 @@ def cancel(cfg: dict, kinds: list[str], settle: bool) -> tuple[int, str]:
             except Exception:  # noqa: BLE001
                 continue
             moved = (res.get("progress") or {}).get("at")
-            if res.get("status") != "cancelled" or (moved and dt.datetime.fromisoformat(moved) > at):
+            if res.get("status") != "cancelled" or (
+                moved and dt.datetime.fromisoformat(moved) > at
+            ):
                 del running[(bank, op)]
         if running:
             time.sleep(10)
@@ -244,7 +273,12 @@ def reload_api(cfg: dict) -> bool:
             break
         time.sleep(1)
     domain = label.rsplit("/", 1)[0]
-    if subprocess.run(["launchctl", "bootstrap", domain, str(cfg["api_plist"])], capture_output=True).returncode != 0:
+    if (
+        subprocess.run(
+            ["launchctl", "bootstrap", domain, str(cfg["api_plist"])], capture_output=True
+        ).returncode
+        != 0
+    ):
         return False
     for _ in range(90):
         try:
@@ -304,14 +338,22 @@ def ollama_one_slot(cfg: dict) -> str:
     want = str(cfg["ollama_parallel"])
     try:
         text = cfg["ollama_server_log"].read_text(errors="replace")
-        got = text.rsplit("OLLAMA_NUM_PARALLEL:", 1)[1].split()[0].rstrip("]") if "OLLAMA_NUM_PARALLEL:" in text else ""
+        got = (
+            text.rsplit("OLLAMA_NUM_PARALLEL:", 1)[1].split()[0].rstrip("]")
+            if "OLLAMA_NUM_PARALLEL:" in text
+            else ""
+        )
     except OSError:
         got = ""
     if got == want:
         return f"parallel {got}"
     if subprocess.run(["pgrep", "-f", "ollama pull"], capture_output=True).returncode == 0:
         return f"parallel {got or '?'}; a pull runs, not restarted"
-    loaded = subprocess.run([cfg["ollama"], "ps"], capture_output=True, text=True).stdout.strip().splitlines()[1:]
+    loaded = (
+        subprocess.run([cfg["ollama"], "ps"], capture_output=True, text=True)
+        .stdout.strip()
+        .splitlines()[1:]
+    )
     if loaded:
         return f"parallel {got or '?'}; a model is loaded, not restarted"
     subprocess.run(["launchctl", "setenv", "OLLAMA_NUM_PARALLEL", want], capture_output=True)
@@ -319,7 +361,12 @@ def ollama_one_slot(cfg: dict) -> str:
     # Wait until every process of the app has ended: on 11-24 16:41 a relaunch 3 s after the kill came up with the
     # old OLLAMA_NUM_PARALLEL although launchd held the new one; the 16:5x relaunch after a full exit read it.
     for _ in range(30):
-        if subprocess.run(["pgrep", "-f", "/Applications/Ollama.app"], capture_output=True).returncode != 0:
+        if (
+            subprocess.run(
+                ["pgrep", "-f", "/Applications/Ollama.app"], capture_output=True
+            ).returncode
+            != 0
+        ):
             break
         time.sleep(1)
     subprocess.run(["open", "-a", "Ollama"], capture_output=True)
@@ -330,7 +377,11 @@ def ollama_one_slot(cfg: dict) -> str:
         except Exception:  # noqa: BLE001
             time.sleep(2)
     text = cfg["ollama_server_log"].read_text(errors="replace")
-    got = text.rsplit("OLLAMA_NUM_PARALLEL:", 1)[1].split()[0].rstrip("]") if "OLLAMA_NUM_PARALLEL:" in text else ""
+    got = (
+        text.rsplit("OLLAMA_NUM_PARALLEL:", 1)[1].split()[0].rstrip("]")
+        if "OLLAMA_NUM_PARALLEL:" in text
+        else ""
+    )
     return f"parallel set to {got} (restarted)"
 
 
@@ -338,7 +389,12 @@ def recover_failed(cfg: dict) -> int:
     count = 0
     for bank in banks(cfg):
         try:
-            count += int(api(cfg, "POST", f"/v1/default/banks/{q(bank)}/consolidation/recover").get("retried_count") or 0)
+            count += int(
+                api(cfg, "POST", f"/v1/default/banks/{q(bank)}/consolidation/recover").get(
+                    "retried_count"
+                )
+                or 0
+            )
         except Exception:  # noqa: BLE001
             pass
     return count
@@ -356,10 +412,17 @@ def paused(page: dict) -> bool:
 
 
 # The ways a delta edit fails (Hindsight 1.3.0 `_delta_failure_reason`); such a page is retried as a full regeneration.
-DELTA_FAILURES = {"delta_ops_failed", "delta_ops_all_skipped", "delta_not_applied", "structured_doc_unreadable"}
+DELTA_FAILURES = {
+    "delta_ops_failed",
+    "delta_ops_all_skipped",
+    "delta_not_applied",
+    "structured_doc_unreadable",
+}
 
 
-def retry_paused(cfg: dict, st: dict, now: float, deadline: float) -> tuple[dict[str, tuple[str, float]], str]:
+def retry_paused(
+    cfg: dict, st: dict, now: float, deadline: float
+) -> tuple[dict[str, tuple[str, float]], str]:
     """Retry up to `paused_retry_per_slice` paused pages, oldest failure first, each at most once in `paused_retry_days`
     (owner's D-128, 12-04); a page whose delta edit failed is retried in full. Nothing starts after `deadline`, the
     slice's end.
@@ -373,8 +436,13 @@ def retry_paused(cfg: dict, st: dict, now: float, deadline: float) -> tuple[dict
         if time.time() >= deadline:
             break
         try:
-            if int(api(cfg, "GET", f"/v1/default/banks/{q(bank)}/stats").get("paused_mental_models") or 0):
-                items = api(cfg, "GET", f"/v1/default/banks/{q(bank)}/mental-models?limit=1000").get("items", [])
+            if int(
+                api(cfg, "GET", f"/v1/default/banks/{q(bank)}/stats").get("paused_mental_models")
+                or 0
+            ):
+                items = api(
+                    cfg, "GET", f"/v1/default/banks/{q(bank)}/mental-models?limit=1000"
+                ).get("items", [])
                 found += [(bank, page) for page in items if paused(page)]
         except Exception:  # noqa: BLE001 - a bank that cannot be read is skipped this slice
             continue
@@ -382,7 +450,9 @@ def retry_paused(cfg: dict, st: dict, now: float, deadline: float) -> tuple[dict
         return {}, ""
     found.sort(key=lambda bp: when(bp[1]["last_refresh_failed_at"]))
     submitted, notes = {}, []
-    for bank, page in [bp for bp in found if bp[1]["id"] not in tried][: cfg.get("paused_retry_per_slice", 1)]:
+    for bank, page in [bp for bp in found if bp[1]["id"] not in tried][
+        : cfg.get("paused_retry_per_slice", 1)
+    ]:
         base = f"/v1/default/banks/{q(bank)}/mental-models/{q(page['id'])}"
         note = page.get("name") or page["id"]
         if time.time() >= deadline:
@@ -390,14 +460,21 @@ def retry_paused(cfg: dict, st: dict, now: float, deadline: float) -> tuple[dict
             continue
         try:
             history = api(cfg, "GET", base + "/history")
-            last = next((h for h in history if h.get("kind") == "refresh_failed"), {}) if isinstance(history, list) else {}
+            last = (
+                next((h for h in history if h.get("kind") == "refresh_failed"), {})
+                if isinstance(history, list)
+                else {}
+            )
             full = last.get("failure_reason") in DELTA_FAILURES
             api(cfg, "POST", base + "/refresh", {"mode": "full"} if full else None)
             submitted[page["id"]] = (bank, now)
             notes.append(note + (" (full)" if full else ""))
         except Exception as e:  # noqa: BLE001 - one page's error does not stop the others
             notes.append(f"{note}: {type(e).__name__}")
-    return submitted, f"paused pages: {len(found)} found; retried {len(submitted)}: {', '.join(notes) or 'none due'}"
+    return (
+        submitted,
+        f"paused pages: {len(found)} found; retried {len(submitted)}: {', '.join(notes) or 'none due'}",
+    )
 
 
 def settle_retries(cfg: dict, submitted: dict[str, tuple[str, float]]) -> tuple[list[str], str]:
@@ -408,17 +485,25 @@ def settle_retries(cfg: dict, submitted: dict[str, tuple[str, float]]) -> tuple[
     for pid, (bank, at) in submitted.items():
         since = dt.datetime.fromtimestamp(at, dt.timezone.utc)
         try:
-            page = api(cfg, "GET", f"/v1/default/banks/{q(bank)}/mental-models/{q(pid)}?detail=content")
+            page = api(
+                cfg, "GET", f"/v1/default/banks/{q(bank)}/mental-models/{q(pid)}?detail=content"
+            )
         except Exception:  # noqa: BLE001
             page = {}
-        done, failed_at = when(page.get("last_refreshed_at")), when(page.get("last_refresh_failed_at"))
+        done, failed_at = (
+            when(page.get("last_refreshed_at")),
+            when(page.get("last_refresh_failed_at")),
+        )
         if done and done >= since:
             ok += 1
         elif failed_at and failed_at >= since:
             failed += 1
         else:
             back.append(pid)
-    return back, f"paused pages retried {len(submitted)}: {ok} refreshed, {failed} failed again, {len(back)} not settled"
+    return (
+        back,
+        f"paused pages retried {len(submitted)}: {ok} refreshed, {failed} failed again, {len(back)} not settled",
+    )
 
 
 def parse_queue(text: str) -> tuple[int, int, int, dict[int, dt.datetime]]:
@@ -427,22 +512,36 @@ def parse_queue(text: str) -> tuple[int, int, int, dict[int, dt.datetime]]:
     (ETHOS beta.11 `host_admission.py`, `enter`)."""
     data = json.loads(text)["data"]
     entries = data["queue"]
-    waiting = {int(e["pid"]): dt.datetime.fromisoformat(e["since"]) for e in entries
-               if e.get("state") == "waiting" and e.get("pid") is not None and e.get("since")}
-    return len(entries), int(data["declaration"]["slots"]), sum(1 for e in entries if e.get("state") == "waiting"), waiting
+    waiting = {
+        int(e["pid"]): dt.datetime.fromisoformat(e["since"])
+        for e in entries
+        if e.get("state") == "waiting" and e.get("pid") is not None and e.get("since")
+    }
+    return (
+        len(entries),
+        int(data["declaration"]["slots"]),
+        sum(1 for e in entries if e.get("state") == "waiting"),
+        waiting,
+    )
 
 
 def longest_wait(waiting: dict[int, dt.datetime], start: dt.datetime, now: dt.datetime) -> float:
     """The longest any of these tickets has waited while this slice held its slot, in seconds: from its queue time
     or the slice's admission, whichever is later. The page slice's reopen line is measured this way (12-01: one
     ticket's wait, not a stretch in which several tickets waited one after another)."""
-    return max((now - max(since, start)).total_seconds() for since in waiting.values()) if waiting else 0.0
+    return (
+        max((now - max(since, start)).total_seconds() for since in waiting.values())
+        if waiting
+        else 0.0
+    )
 
 
 def ethos_bin(cfg: dict) -> tuple[str | None, str]:
     """The `ethos` that libexec/queue-ticket.py's find_ethos resolves at `ticket_root`, the one rule for every queue
     entry on this host, or None with its reason. launchd's PATH holds mise and no `ethos`, so this is the pin."""
-    found, source = QUEUE_TICKET.find_ethos(str(cfg["ticket_root"]), timeout=cfg["queue_read_seconds"])
+    found, source = QUEUE_TICKET.find_ethos(
+        str(cfg["ticket_root"]), timeout=cfg["queue_read_seconds"]
+    )
     return (found, "") if found else (None, source)
 
 
@@ -454,7 +553,10 @@ def queue_state(cfg: dict) -> tuple[tuple[int, int, int] | None, str]:
     try:
         res = subprocess.run(
             [exe, "host", "status", "--json", "--root", str(cfg["ticket_root"])],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=cfg["queue_read_seconds"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=cfg["queue_read_seconds"],
         )
         return parse_queue(res.stdout), ""
     except subprocess.TimeoutExpired:
@@ -477,8 +579,12 @@ def decide(cfg: dict, now: dt.datetime, is_calm: bool, pending: int, st: dict) -
         return None
     night = night_of(cfg, now)
     number = page_slice_number(st, night)
-    pages = (in_window(cfg, now) and st.get("pages_night") != night and number <= cfg.get("page_slices_per_night", 1)
-             and (st.get("consolidated_night") == night or pending == 0))
+    pages = (
+        in_window(cfg, now)
+        and st.get("pages_night") != night
+        and number <= cfg.get("page_slices_per_night", 1)
+        and (st.get("consolidated_night") == night or pending == 0)
+    )
     if pages and number > 1 and pending > 0 and st.get("last_slice") != "consolidation":
         pages = False
     if pages:
@@ -522,13 +628,17 @@ def slice_run(cfg: dict, kind: str) -> int:
         if not ok:
             stop = "reload failed"
         else:
-            submitted, retried = retry_paused(cfg, st, t0, t0 + limit)  # t0: earlier than any submission
+            submitted, retried = retry_paused(
+                cfg, st, t0, t0 + limit
+            )  # t0: earlier than any submission
             if retried:
                 log(cfg, retried)
             if submitted:
                 st = state(cfg)
                 days = cfg["paused_retry_days"] * 86400
-                marks = {k: at for k, at in (st.get("paused_tried") or {}).items() if t0 - at < days}
+                marks = {
+                    k: at for k, at in (st.get("paused_tried") or {}).items() if t0 - at < days
+                }
                 st["paused_tried"] = marks | {k: at for k, (bank, at) in submitted.items()}
                 save_state(cfg, st)
     quiet = 0
@@ -551,7 +661,9 @@ def slice_run(cfg: dict, kind: str) -> int:
                 stop = f"yield: {now_q[2]} ticket waiting"
                 break
             elif now_q is not None and len(now_q) > 3:
-                kept_waiting = max(kept_waiting, longest_wait(now_q[3], admitted, dt.datetime.now(dt.timezone.utc)))
+                kept_waiting = max(
+                    kept_waiting, longest_wait(now_q[3], admitted, dt.datetime.now(dt.timezone.utc))
+                )
         if kind == "consolidation":
             if not ops(cfg, "consolidation"):
                 stop = "done"
@@ -580,10 +692,16 @@ def slice_run(cfg: dict, kind: str) -> int:
         else:
             allowed = cfg.get("page_slices_per_night", 1)
             st["pages_slices"] = {"night": night, "count": number}
-            more = (stop == "time" or stop.startswith("yield")) and n_cancelled > 0 and number < allowed
+            more = (
+                (stop == "time" or stop.startswith("yield"))
+                and n_cancelled > 0
+                and number < allowed
+            )
             if not more:
                 st["pages_night"] = night
-            following = f"; page slice {number} of {allowed}{'; another may follow' if more else ''}"
+            following = (
+                f"; page slice {number} of {allowed}{'; another may follow' if more else ''}"
+            )
     save_state(cfg, st)
     after = sum(pending_by_bank(cfg).values())
     if settled:
@@ -592,9 +710,12 @@ def slice_run(cfg: dict, kind: str) -> int:
     if kind == "pages" and cfg.get("yield_to_waiting"):
         over = kept_waiting > cfg.get("page_wait_reopen_minutes", 15) * 60
         waited = f"; longest ticket wait during the slice {kept_waiting / 60:.1f} min{' OVER the reopen line' if over else ''}"
-    log(cfg, f"DONE {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; pending facts {before} -> {after};"
-             f" {cancelled}; unloaded {', '.join(unloaded) or 'none'}; peak swap {peak_swap:.1f}GiB, highest pressure {peak_press}"
-             f"{waited}{following}")
+    log(
+        cfg,
+        f"DONE {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; pending facts {before} -> {after};"
+        f" {cancelled}; unloaded {', '.join(unloaded) or 'none'}; peak swap {peak_swap:.1f}GiB, highest pressure {peak_press}"
+        f"{waited}{following}",
+    )
     return 0
 
 
@@ -610,7 +731,10 @@ def main() -> int:
         return 0
     # The minute check. A slice left over from a crash: put the API back to idle.
     if any(api_env(cfg).get(k) != v for k, v in IDLE_KEYS.items()):
-        log(cfg, f"IDLE restored (API was not idle); reload {'ok' if set_api(cfg, pages=False) else 'FAILED'}")
+        log(
+            cfg,
+            f"IDLE restored (API was not idle); reload {'ok' if set_api(cfg, pages=False) else 'FAILED'}",
+        )
     now = dt.datetime.now()
     st = state(cfg)
     press, swap = readings()
@@ -621,9 +745,15 @@ def main() -> int:
             st["waiting_logged"] = hour
             save_state(cfg, st)
             bound = rule9()
-            until = (f"rule 9's readings hold (swap limit {bound[0]:.1f} GiB)" if bound
-                     else "rule 9 can be read")
-            log(cfg, f"WAITING (pressure={press or 'empty'} swap={swap}); no slice is queued until {until}")
+            until = (
+                f"rule 9's readings hold (swap limit {bound[0]:.1f} GiB)"
+                if bound
+                else "rule 9 can be read"
+            )
+            log(
+                cfg,
+                f"WAITING (pressure={press or 'empty'} swap={swap}); no slice is queued until {until}",
+            )
         return 0
     try:
         pending = sum(pending_by_bank(cfg).values())
@@ -638,9 +768,12 @@ def main() -> int:
         if st.get("no_ethos_logged") != hour:
             st["no_ethos_logged"] = hour
             save_state(cfg, st)
-            log(cfg, f"NO ETHOS ({why}); no slice is queued until `mise which ethos` answers in {cfg['ticket_root']},"
-                     " whose .config/mise pins it: `mise install --locked` there installs the pin (`mise use` would"
-                     " change it)")
+            log(
+                cfg,
+                f"NO ETHOS ({why}); no slice is queued until `mise which ethos` answers in {cfg['ticket_root']},"
+                " whose .config/mise pins it: `mise install --locked` there installs the pin (`mise use` would"
+                " change it)",
+            )
         return 1
     if cfg.get("yield_to_waiting"):
         now_q, why = queue_state(cfg)
@@ -651,17 +784,39 @@ def main() -> int:
             if st.get("busy_logged") != hour:
                 st["busy_logged"] = hour
                 save_state(cfg, st)
-                log(cfg, f"BUSY ({now_q[0]} tickets for {now_q[1]} slots); no slice is queued until a slot is free")
+                log(
+                    cfg,
+                    f"BUSY ({now_q[0]} tickets for {now_q[1]} slots); no slice is queued until a slot is free",
+                )
             return 0
     log(cfg, f"START {kind} queued (pressure={press} swap={swap:.1f}GiB; {pending} facts pending)")
     cfg["ticket_log"].parent.mkdir(parents=True, exist_ok=True)
     wait = cfg["ticket_wait_seconds"]
     with cfg["ticket_log"].open("a") as out:
         rc = subprocess.run(
-            [exe, "host", "run", "--wait", str(wait), "--root", str(cfg["ticket_root"]), "--",
-             sys.executable, "-I", __file__, cfg["path"], "--slice", kind],
-            stdin=subprocess.DEVNULL, stdout=out, stderr=out, timeout=wait + cfg["slice_minutes"] * 60 + 900,
-            env=dict(os.environ, ETHOS_ACTOR="agent:hindsight-night"),  # no session exists, so the ticket names this job
+            [
+                exe,
+                "host",
+                "run",
+                "--wait",
+                str(wait),
+                "--root",
+                str(cfg["ticket_root"]),
+                "--",
+                sys.executable,
+                "-I",
+                __file__,
+                cfg["path"],
+                "--slice",
+                kind,
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=out,
+            timeout=wait + cfg["slice_minutes"] * 60 + 900,
+            env=dict(
+                os.environ, ETHOS_ACTOR="agent:hindsight-night"
+            ),  # no session exists, so the ticket names this job
         ).returncode
     log(cfg, f"RELEASED {kind} exit {rc}")
     return 0
