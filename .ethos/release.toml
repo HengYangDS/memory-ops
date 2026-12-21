@@ -1,0 +1,6 @@
+[[publication.peers]]
+id = "github"
+provider = "github"
+role = "public_distribution"
+git_remote = "origin"
+capabilities = ["repository", "publication"]
