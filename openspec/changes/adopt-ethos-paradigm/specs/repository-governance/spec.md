@@ -1,5 +1,10 @@
 # repository-governance
 
+## Purpose
+
+Keep this repository's required files, toolchain verbs, quality gates and Hindsight
+script behaviour within the ETHOS repository paradigm.
+
 ## ADDED Requirements
 
 ### Requirement: Repository paradigm files
@@ -9,8 +14,8 @@ The repository SHALL keep `.gitattributes`, `.editorconfig`, `CONTRIBUTING.md`,
 
 #### Scenario: Paradigm audit passes
 
-- WHEN `ethos status --root ~/projects/memory-ops` runs
-- THEN none of `repository_paradigm_*` appears in `required_gaps`.
+- **WHEN** `ethos status --root ~/projects/memory-ops` runs
+- **THEN** none of `repository_paradigm_*` appears in `required_gaps`.
 
 ### Requirement: Toolchain verbs
 
@@ -19,8 +24,8 @@ run the repository's native commands.
 
 #### Scenario: Check task runs every suite
 
-- WHEN `mise run check` runs in the repository
-- THEN it checks Markdown formatting and runs the `hindsight` unit suites.
+- **WHEN** `mise run check` runs in the repository
+- **THEN** it checks Markdown formatting and runs the `hindsight` unit suites.
 
 ### Requirement: Hindsight slice job stays one behaviour
 
@@ -29,6 +34,6 @@ The code-size ceiling declared in `.ethos/rules.toml` SHALL accommodate
 
 #### Scenario: Unit suite passes after the split
 
-- WHEN `python3.14 -I -m unittest discover -s hindsight -p 'test_*.py'` runs
-- THEN every existing test passes and each module stays at most 500 effective
+- **WHEN** `python3.14 -I -m unittest discover -s hindsight -p 'test_*.py'` runs
+- **THEN** every existing test passes and each module stays at most 500 effective
   lines.
