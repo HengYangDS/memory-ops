@@ -30,9 +30,12 @@ outside this repository.
   directories on 2026-12-21, 1,227 files, 9.0 MB, 24 with a `MEMORY.md`.
 - Machine-wide store: `~/.claude/projects/-Users-yheng/memory/`, 258 files,
   1.65 MB; `MEMORY.md` is 7.1 KB and loaded into every session in `~/`.
-- 50,808 `-private-var-*` directories under `~/.claude/projects/` carry an
-  empty test-shaped `memory/` from remember-summarizer runs; classed as
-  residue pending owner confirmation before any deletion.
+- Removed on 2026-12-21: 50,846 empty `memory/`-only project directories under
+  `~/.claude/projects/` mapped from deleted `/private/var/.../T/` and
+  `/private/tmp/` `remember-summarizer-cwd-*` paths (last written 2026-11-27,
+  no process, command or config referenced them). The 377 temp project
+  directories that hold session jsonl (`repowise-claude-cli-*`) and the 255
+  real project memory stores were left in place.
 - Not yet audited or backed up by this repository.
 
 ## Codex memory
@@ -56,4 +59,3 @@ outside this repository.
 - Confirm which stores are actively loaded by each harness and how they are
   bounded; add read-only audits and size checks here.
 - Decide retention and backup for each store before any migration.
-- Classify and, with the owner's confirmation, remove the Claude test residue.
