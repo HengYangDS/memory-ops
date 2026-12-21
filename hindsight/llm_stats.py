@@ -1,4 +1,5 @@
-"""Daily snapshot of consolidation and reflect output-token use, kept beyond llm_requests' ~24 hours.
+"""Daily snapshot of consolidation and reflect output-token use, kept beyond llm_requests' ~24
+hours.
 
 Hindsight's llm_requests table keeps about one day of rows, so a week's cap rate, and a week's
 slowest request, can only be seen from daily snapshots. Each run reads the last 24 hours through
@@ -19,6 +20,7 @@ The judgement line and its 24-hour retention reason were set by the Hindsight da
 session on 2026-12-11. tool-survey on 2026-12-11 found no installed skill or CLI covering a
 dated snapshot of Hindsight's request log.
 """
+
 from __future__ import annotations
 
 import csv
@@ -59,9 +61,11 @@ GROUP BY scope
 # memories/pg/counts.py `consolidation_freshness`).
 STALL_SQL = f"""
 SELECT (SELECT count(*) FROM public.llm_requests
-        WHERE scope = 'consolidation' AND started_at > now() - interval '{STALL_HOURS} hours') AS calls,
+        WHERE scope = 'consolidation'
+          AND started_at > now() - interval '{STALL_HOURS} hours') AS calls,
        (SELECT count(*) FROM public.memory_units
-        WHERE fact_type IN ('world', 'experience') AND consolidated_at IS NULL AND consolidation_failed_at IS NULL
+        WHERE fact_type IN ('world', 'experience') AND consolidated_at IS NULL
+          AND consolidation_failed_at IS NULL
           AND created_at < now() - interval '{STALL_HOURS} hours') AS waiting
 """
 
@@ -70,17 +74,32 @@ def day_rows(found: list[dict], today: date) -> list[dict]:
     """Today's row for every scope in SCOPES, zeros where the query found no call."""
     by_scope = {r["scope"]: r for r in found}
     zero = {"n": 0, "err": 0, "at_cap": 0, "mx": 0, "slow": 0, "mx_ms": 0}
-    return [{"date": today.isoformat(), "scope": s, "calls": r["n"], "errors": r["err"], "at_cap": r["at_cap"],
-             "max_output": r["mx"], "slow": r["slow"], "max_ms": r["mx_ms"]}
-            for s in SCOPES for r in [by_scope.get(s, zero)]]
+    return [
+        {
+            "date": today.isoformat(),
+            "scope": s,
+            "calls": r["n"],
+            "errors": r["err"],
+            "at_cap": r["at_cap"],
+            "max_output": r["mx"],
+            "slow": r["slow"],
+            "max_ms": r["mx_ms"],
+        }
+        for s in SCOPES
+        for r in [by_scope.get(s, zero)]
+    ]
 
 
 def stall(calls: int, waiting: int) -> str | None:
-    """The reason to exit 1 when the last STALL_HOURS hold no consolidation call while older facts wait."""
+    """The reason to exit 1 when the last STALL_HOURS hold no consolidation call while
+    older facts wait."""
     if calls or not waiting:
         return None
-    return (f"consolidation stalled: no consolidation call in {STALL_HOURS} h while {waiting} world/experience facts"
-            f" written before then wait; read the log of launchd job io.local.hindsight-night")
+    return (
+        f"consolidation stalled: no consolidation call in {STALL_HOURS} h "
+        f"while {waiting} world/experience facts"
+        f" written before then wait; read the log of launchd job io.local.hindsight-night"
+    )
 
 
 def merge(existing: list[dict], fresh: list[dict], today: date) -> list[dict]:
@@ -92,15 +111,18 @@ def merge(existing: list[dict], fresh: list[dict], today: date) -> list[dict]:
 
 
 def judgement(rows: list[dict], today: date) -> str | None:
-    """One line when the last WINDOW_DAYS show a cap rate above RATE over at least MIN_CALLS calls."""
+    """One line when the last WINDOW_DAYS show a cap rate above RATE over at least
+    MIN_CALLS calls."""
     start = (today - timedelta(days=WINDOW_DAYS - 1)).isoformat()
     window = [r for r in rows if r["date"] >= start]
     calls = sum(int(r["calls"]) for r in window)
     at_cap = sum(int(r["at_cap"]) for r in window)
     if calls < MIN_CALLS or at_cap * 100 <= calls:
         return None
-    return (f"判定线：近 {WINDOW_DAYS} 天 consolidation/reflect 输出到 {CAP} 的 {at_cap} 次，"
-            f"占 {calls} 次调用的 {at_cap / calls:.2%}，超过 1.0%：重跑 {REPLAY}")
+    return (
+        f"判定线：近 {WINDOW_DAYS} 天 consolidation/reflect 输出到 {CAP} 的 {at_cap} 次，"
+        f"占 {calls} 次调用的 {at_cap / calls:.2%}，超过 1.0%：重跑 {REPLAY}"
+    )
 
 
 def read(path: str) -> list[dict]:
@@ -132,8 +154,10 @@ def main() -> None:
     rows = merge(read(STATS), fresh, today)
     write(STATS, rows)
     for r in fresh:
-        print(f"{r['date']} {r['scope']}：{r['calls']} 次调用，{r['errors']} 错，"
-              f"{r['at_cap']} 次到 {CAP}，最大 {r['max_output']}")
+        print(
+            f"{r['date']} {r['scope']}：{r['calls']} 次调用，{r['errors']} 错，"
+            f"{r['at_cap']} 次到 {CAP}，最大 {r['max_output']}"
+        )
     line = judgement(rows, today)
     if line:
         print(line)

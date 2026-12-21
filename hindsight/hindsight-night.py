@@ -1,54 +1,89 @@
-"""Hindsight's model work in queued slices (owner's D-30, 2026-11-23; replaces night-only mode D-29 for consolidation).
+"""Hindsight's model work in queued slices (owner's D-30, 2026-11-23; replaces night-only mode D-29
+for consolidation).
 
-Run once a minute by launchd (io.local.hindsight-night). Hindsight's API stays in its idle setting: automatic
+Run once a minute by launchd (io.local.hindsight-night). Hindsight's API stays in its idle setting:
+automatic
 consolidation off and the page-refresh sweep off (HINDSIGHT_API_ENABLE_AUTO_CONSOLIDATION=false,
-HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS=0 in its launchd job), so new memories are stored but no model runs.
-Model work happens only in slices, each run as the child of one ETHOS host ticket (host rules 2 and 9):
+HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS=0 in its launchd job), so new memories are stored
+but no model runs.
+Model work happens only in slices, each run as the child of one ETHOS host ticket (host rules 2 and
+9):
 
-- consolidation slice, day and night, while any bank has pending facts: POST /consolidate for those banks; the
-  consolidation model is the one Hindsight's launchd job names in HINDSIGHT_API_CONSOLIDATION_LLM_MODEL.
-- page slice, inside the window, after the night's first consolidation slice (consolidation first, then pages): the
-  refresh sweep is switched on for the slice (API reload) and back off at its end. Up to `page_slices_per_night` page
-  slices a night (owner's D-127, 12-04; one when the setting is absent): another follows only when the last one
-  stopped on time or yielded with refreshes cancelled, and while facts are pending a consolidation slice runs first.
-  Hindsight's sweep skips a paused page (a failed refresh after its last success) until an explicit refresh
-  succeeds, so each page slice first retries up to `paused_retry_per_slice` paused pages, each at most once in
-  `paused_retry_days` (owner's D-128, 12-04). A page's `max_tokens` is only the length its text aims at, not a limit
+- consolidation slice, day and night, while any bank has pending facts: POST /consolidate for those
+banks; the
+  consolidation model is the one Hindsight's launchd job names in
+  HINDSIGHT_API_CONSOLIDATION_LLM_MODEL.
+- page slice, inside the window, after the night's first consolidation slice (consolidation first,
+then pages): the
+  refresh sweep is switched on for the slice (API reload) and back off at its end. Up to
+  `page_slices_per_night` page
+  slices a night (owner's D-127, 12-04; one when the setting is absent): another follows only when
+  the last one
+  stopped on time or yielded with refreshes cancelled, and while facts are pending a consolidation
+  slice runs first.
+  Hindsight's sweep skips a paused page (a failed refresh after its last success) until an explicit
+  refresh
+  succeeds, so each page slice first retries up to `paused_retry_per_slice` paused pages, each at
+  most once in
+  `paused_retry_days` (owner's D-128, 12-04). A page's `max_tokens` is only the length its text aims
+  at, not a limit
   on the model's output (Hindsight 1.3.0 `_run_reflect_agent_inner`), so a retry leaves it as it is.
 
-A slice ends after `slice_minutes`, when its work is done, or at once on a memory reading out of bounds (host rule
-9's, as `rule9` reads it: a pressure level other than normal, swap at or above the rule's limit, or a reading or the
+A slice ends after `slice_minutes`, when its work is done, or at once on a memory reading out of
+bounds (host rule
+9's, as `rule9` reads it: a pressure level other than normal, swap at or above the rule's limit, or
+a reading or the
 rule that cannot be read). At its end, still inside the ticket, it cancels its
-remaining operations until two listings in a row find none, waits until each consolidation that was running has
-stopped at its next checkpoint (at most Hindsight's consolidation wall timeout), and unloads its own model; a slice
-never loads the other one, but an agent's question to Hindsight (reflect) can load the page model in the daytime.
-Hindsight's own model (HINDSIGHT_API_LLM_MODEL) stays loaded unless memory stopped the slice: other callers share it
-(the symphron judge since 12-16, whose calls abstained for the seconds of each reload), and Ollama's keep-alive frees it
+remaining operations until two listings in a row find none, waits until each consolidation that was
+running has
+stopped at its next checkpoint (at most Hindsight's consolidation wall timeout), and unloads its own
+model; a slice
+never loads the other one, but an agent's question to Hindsight (reflect) can load the page model in
+the daytime.
+Hindsight's own model (HINDSIGHT_API_LLM_MODEL) stays loaded unless memory stopped the slice: other
+callers share it
+(the symphron judge since 12-16, whose calls abstained for the seconds of each reload), and Ollama's
+keep-alive frees it
 (owner's 「交给它改」, 12-16, given to the local-models session).
-After a stop on memory, no slice is queued for `pressure_cooldown_minutes`. Each slice logs START (queued, with the
+After a stop on memory, no slice is queued for `pressure_cooldown_minutes`. Each slice logs START
+(queued, with the
 readings), ADMITTED, and DONE lines; nothing logged holds a token or memory content.
 
-With `yield_to_waiting` (11-30, proposed by the iteration-speed session from that day's queue readings) the job gives
-the host queue's two slots back to other work: the minute check queues a slice only while a slot is free, and a
-consolidation slice ends like a timed-out one as soon as `ethos host status` lists a waiting ticket (in ETHOS a ticket
-waits only while every slot is held). A failed or late status read is logged once and changes nothing. The night's
-first page slice does not yield, so that every night refreshes some pages; later page slices yield like consolidation.
+With `yield_to_waiting` (11-30, proposed by the iteration-speed session from that day's queue
+readings) the job gives
+the host queue's two slots back to other work: the minute check queues a slice only while a slot is
+free, and a
+consolidation slice ends like a timed-out one as soon as `ethos host status` lists a waiting ticket
+(in ETHOS a ticket
+waits only while every slot is held). A failed or late status read is logged once and changes
+nothing. The night's
+first page slice does not yield, so that every night refreshes some pages; later page slices yield
+like consolidation.
 
-ETHOS is the version that `ticket_root`'s mise configuration pins, found at each call by libexec/queue-ticket.py's
-find_ethos (the one rule for which `ethos` a queue entry runs), so a version removal that reads mise's tracked
-configurations sees this job. Without it the minute check queues nothing, logs NO ETHOS once an hour and exits 1
-(12-18 to 12-19: an install path written here outlived its install, and every minute failed for 27.9 hours with a
+ETHOS is the version that `ticket_root`'s mise configuration pins, found at each call by
+libexec/queue-ticket.py's
+find_ethos (the one rule for which `ethos` a queue entry runs), so a version removal that reads
+mise's tracked
+configurations sees this job. Without it the minute check queues nothing, logs NO ETHOS once an hour
+and exits 1
+(12-18 to 12-19: an install path written here outlived its install, and every minute failed for 27.9
+hours with a
 traceback that only stderr.log held).
 
-Usage: hindsight-night.py <config.toml>                 the minute check (queues at most one slice and waits for it)
-       hindsight-night.py <config.toml> --slice <kind>  the ticket's child: run one slice (kind: consolidation|pages)
-       hindsight-night.py <config.toml> --decide <HH:MM> <pressure> <swap GiB> <pending facts> <state JSON>
-                                                        print what the minute check would do; change nothing
+Usage: hindsight-night.py <config.toml>                 the minute check (queues at most one slice
+and waits for it)
+       hindsight-night.py <config.toml> --slice <kind>  the ticket's child: run one slice (kind:
+       consolidation|pages)
+       hindsight-night.py <config.toml> --decide <HH:MM> <pressure> <swap GiB> <pending facts>
+       <state JSON>
+                                                        print what the minute check would do; change
+                                                        nothing
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import importlib.util
 import json
 import os
 import pathlib
@@ -60,13 +95,13 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
-import importlib.util
 
 IDLE_KEYS = {
     "HINDSIGHT_API_ENABLE_AUTO_CONSOLIDATION": "false",
     "HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS": "0",
 }
-PAGES_ON = "HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS"  # removed during a page slice: Hindsight's default sweep
+# Removed during a page slice: Hindsight's default sweep.
+PAGES_ON = "HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS"
 _spec = importlib.util.spec_from_file_location(
     "queue_ticket", pathlib.Path.home() / ".local" / "libexec" / "agent" / "queue-ticket.py"
 )
@@ -112,9 +147,12 @@ def readings() -> tuple[str, float | None]:
 
 
 def rule9() -> tuple[float, str] | None:
-    """Host rule 9's swap limit now, in GiB, and its normal pressure level; None when the rule cannot be read.
-    The limit is the rule's absolute GiB cap, read from the rule's own words by libexec/queue-ticket.py, which owns
-    rule 9 for every entry: until 12-19 this file compared against a copy of the 32 GiB cap in its config, and queued
+    """Host rule 9's swap limit now, in GiB, and its normal pressure level; None when the rule
+    cannot be read.
+    The limit is the rule's absolute GiB cap, read from the rule's own words by
+    libexec/queue-ticket.py, which owns
+    rule 9 for every entry: until 12-19 this file compared against a copy of the 32 GiB cap in its
+    config, and queued
     a slice at 12:22 above the 15.2 GiB that the rule landed at 12:15 asked for."""
     bounds = QUEUE_TICKET.rule9_bounds()
     if bounds is None:
@@ -208,17 +246,22 @@ def ops(cfg: dict, kind: str) -> list[tuple[str, str, str]]:
 
 
 def settle_seconds(cfg: dict) -> int:
-    """The longest a cancelled consolidation can keep calling the model: Hindsight's wall timeout from its launchd job,
+    """The longest a cancelled consolidation can keep calling the model: Hindsight's wall timeout
+    from its launchd job,
     or the slice's own length when the job sets none."""
     value = api_env(cfg).get("HINDSIGHT_API_CONSOLIDATION_WALL_TIMEOUT")
     return int(value) if value else cfg["slice_minutes"] * 60
 
 
 def cancel(cfg: dict, kinds: list[str], settle: bool) -> tuple[int, str]:
-    """(operations cancelled, the line to log). Cancel every operation of these types until two listings in a row
-    find none; with `settle`, then wait until each one that was processing has passed its next checkpoint (its
-    progress time moves past the cancel; Hindsight stops a cancelled consolidation there). A round-limited
-    consolidation queues its next round as a new operation when a round ends; on 11-28 one cancel pass met a finishing
+    """(operations cancelled, the line to log). Cancel every operation of these types until two
+    listings in a row
+    find none; with `settle`, then wait until each one that was processing has passed its next
+    checkpoint (its
+    progress time moves past the cancel; Hindsight stops a cancelled consolidation there). A
+    round-limited
+    consolidation queues its next round as a new operation when a round ends; on 11-28 one cancel
+    pass met a finishing
     round and the chain ran on outside any ticket from 16:03 to 16:37."""
     t_end = time.time() + settle_seconds(cfg)
     t_list = time.time()
@@ -228,7 +271,7 @@ def cancel(cfg: dict, kinds: list[str], settle: bool) -> tuple[int, str]:
         found = [x for kind in kinds for x in ops(cfg, kind)]
         quiet = 0 if found else quiet + 1
         for bank, op, status in found:
-            at = dt.datetime.now(dt.timezone.utc)
+            at = dt.datetime.now(dt.UTC)
             try:
                 api(cfg, "DELETE", f"/v1/default/banks/{q(bank)}/operations/{op}")
                 n += 1
@@ -258,7 +301,8 @@ def cancel(cfg: dict, kinds: list[str], settle: bool) -> tuple[int, str]:
         out += f" (refused: {', '.join(refused)})"
     if settle and running:
         out += f"; {len(running)} not seen stopping within {settle_seconds(cfg)} s"
-    # How long each part took (12-01: a yield's release came 64 to 110 s after the wait began, cause not visible).
+    # How long each part took (12-01: a yield's release came 64 to 110 s after the wait began, cause
+    # not visible).
     out += f"; listing {round(t_settle - t_list)} s"
     if settle:
         out += f"; settle {round(time.time() - t_settle)} s"
@@ -266,7 +310,8 @@ def cancel(cfg: dict, kinds: list[str], settle: bool) -> tuple[int, str]:
 
 
 def reload_api(cfg: dict) -> bool:
-    label = f"gui/{subprocess.run(['id', '-u'], capture_output=True, text=True).stdout.strip()}/{cfg['api_label']}"
+    uid = subprocess.run(["id", "-u"], capture_output=True, text=True).stdout.strip()
+    label = f"gui/{uid}/{cfg['api_label']}"
     subprocess.run(["launchctl", "bootout", label], capture_output=True)
     for _ in range(30):
         if subprocess.run(["launchctl", "print", label], capture_output=True).returncode != 0:
@@ -296,7 +341,8 @@ def api_env(cfg: dict) -> dict:
 
 
 def set_api(cfg: dict, pages: bool) -> bool:
-    """Idle setting, or idle with the page-refresh sweep on; reload the API only when the setting changes."""
+    """Idle setting, or idle with the page-refresh sweep on; reload the API only when the
+    setting changes."""
     plist = plistlib.loads(cfg["api_plist"].read_bytes())
     env = plist.setdefault("EnvironmentVariables", {})
     want = dict(IDLE_KEYS)
@@ -313,8 +359,10 @@ def set_api(cfg: dict, pages: bool) -> bool:
 
 
 def slice_model(cfg: dict, kind: str) -> list[str]:
-    """The model a slice loads, read from Hindsight's launchd job: consolidation's, or the page-refresh model for pages
-    (D-35, 11-24: both the llama.cpp model); the old rule, the other listed model, only when the job names none."""
+    """The model a slice loads, read from Hindsight's launchd job: consolidation's, or the
+    page-refresh model for pages
+    (D-35, 11-24: both the llama.cpp model); the old rule, the other listed model, only when the job
+    names none."""
     env = api_env(cfg)
     cons = env.get("HINDSIGHT_API_CONSOLIDATION_LLM_MODEL", "")
     if kind == "consolidation":
@@ -324,7 +372,8 @@ def slice_model(cfg: dict, kind: str) -> list[str]:
 
 
 def unload_models(cfg: dict, models: list[str], memory: bool = False) -> list[str]:
-    """Stop the slice's models in Ollama, Hindsight's shared one only after a stop on memory; returns what it stopped."""
+    """Stop the slice's models in Ollama, Hindsight's shared one only after a stop on memory;
+    returns what it stopped."""
     shared = "" if memory else api_env(cfg).get("HINDSIGHT_API_LLM_MODEL", "")
     stopped = [m for m in models if m and m != shared]
     for model in stopped:
@@ -333,7 +382,8 @@ def unload_models(cfg: dict, models: list[str], memory: bool = False) -> list[st
 
 
 def ollama_one_slot(cfg: dict) -> str:
-    """Ollama at `ollama_parallel` slots: set it and restart Ollama only when it differs, no model is loaded and no
+    """Ollama at `ollama_parallel` slots: set it and restart Ollama only when it differs, no model
+    is loaded and no
     download runs (a restart during a pull lost one, 11-22). Returns what was found or done."""
     want = str(cfg["ollama_parallel"])
     try:
@@ -358,8 +408,10 @@ def ollama_one_slot(cfg: dict) -> str:
         return f"parallel {got or '?'}; a model is loaded, not restarted"
     subprocess.run(["launchctl", "setenv", "OLLAMA_NUM_PARALLEL", want], capture_output=True)
     subprocess.run(["pkill", "-TERM", "-x", "Ollama"], capture_output=True)
-    # Wait until every process of the app has ended: on 11-24 16:41 a relaunch 3 s after the kill came up with the
-    # old OLLAMA_NUM_PARALLEL although launchd held the new one; the 16:5x relaunch after a full exit read it.
+    # Wait until every process of the app has ended: on 11-24 16:41 a relaunch 3 s after the kill
+    # came up with the
+    # old OLLAMA_NUM_PARALLEL although launchd held the new one; the 16:5x relaunch after a full
+    # exit read it.
     for _ in range(30):
         if (
             subprocess.run(
@@ -405,13 +457,15 @@ def when(text: str | None) -> dt.datetime | None:
 
 
 def paused(page: dict) -> bool:
-    """Hindsight's own rule (`_MM_REFRESH_PAUSED_SQL`): a failed refresh later than the last success. Its automatic
+    """Hindsight's own rule (`_MM_REFRESH_PAUSED_SQL`): a failed refresh later than the last
+    success. Its automatic
     triggers skip such a page until an explicit refresh succeeds."""
     failed, done = when(page.get("last_refresh_failed_at")), when(page.get("last_refreshed_at"))
     return failed is not None and (done is None or failed > done)
 
 
-# The ways a delta edit fails (Hindsight 1.3.0 `_delta_failure_reason`); such a page is retried as a full regeneration.
+# The ways a delta edit fails (Hindsight 1.3.0 `_delta_failure_reason`); such a page is retried as a
+# full regeneration.
 DELTA_FAILURES = {
     "delta_ops_failed",
     "delta_ops_all_skipped",
@@ -423,10 +477,13 @@ DELTA_FAILURES = {
 def retry_paused(
     cfg: dict, st: dict, now: float, deadline: float
 ) -> tuple[dict[str, tuple[str, float]], str]:
-    """Retry up to `paused_retry_per_slice` paused pages, oldest failure first, each at most once in `paused_retry_days`
-    (owner's D-128, 12-04); a page whose delta edit failed is retried in full. Nothing starts after `deadline`, the
+    """Retry up to `paused_retry_per_slice` paused pages, oldest failure first, each at most once in
+    `paused_retry_days`
+    (owner's D-128, 12-04); a page whose delta edit failed is retried in full. Nothing starts after
+    `deadline`, the
     slice's end.
-    Returns {page id: (bank, submission time)} and the line to log; nothing when the setting is absent."""
+    Returns {page id: (bank, submission time)} and the line to log; nothing when the setting is
+    absent."""
     days = cfg.get("paused_retry_days")
     if not days:
         return {}, ""
@@ -473,17 +530,21 @@ def retry_paused(
             notes.append(f"{note}: {type(e).__name__}")
     return (
         submitted,
-        f"paused pages: {len(found)} found; retried {len(submitted)}: {', '.join(notes) or 'none due'}",
+        f"paused pages: {len(found)} found; retried {len(submitted)}: "
+        f"{', '.join(notes) or 'none due'}",
     )
 
 
 def settle_retries(cfg: dict, submitted: dict[str, tuple[str, float]]) -> tuple[list[str], str]:
-    """After the page slice: the retried pages with neither a success nor a failure stamped since their submission, so
-    that they are due again at the next page slice, and the line to log. Such a refresh was cancelled before it ran,
-    or failed on something transient, which Hindsight does not stamp; either way it is not settled."""
+    """After the page slice: the retried pages with neither a success nor a failure stamped since
+    their submission, so
+    that they are due again at the next page slice, and the line to log. Such a refresh was
+    cancelled before it ran,
+    or failed on something transient, which Hindsight does not stamp; either way it is not
+    settled."""
     back, ok, failed = [], 0, 0
     for pid, (bank, at) in submitted.items():
-        since = dt.datetime.fromtimestamp(at, dt.timezone.utc)
+        since = dt.datetime.fromtimestamp(at, dt.UTC)
         try:
             page = api(
                 cfg, "GET", f"/v1/default/banks/{q(bank)}/mental-models/{q(pid)}?detail=content"
@@ -502,13 +563,16 @@ def settle_retries(cfg: dict, submitted: dict[str, tuple[str, float]]) -> tuple[
             back.append(pid)
     return (
         back,
-        f"paused pages retried {len(submitted)}: {ok} refreshed, {failed} failed again, {len(back)} not settled",
+        f"paused pages retried {len(submitted)}: {ok} refreshed, {failed} failed again, "
+        f"{len(back)} not settled",
     )
 
 
 def parse_queue(text: str) -> tuple[int, int, int, dict[int, dt.datetime]]:
-    """(live tickets, slots, waiting tickets, each waiting ticket's queue time by pid) from the JSON of
-    `ethos host status --json`. A ticket's `since` is when it entered the queue; admission does not change it
+    """(live tickets, slots, waiting tickets, each waiting ticket's queue time by pid) from the JSON
+    of
+    `ethos host status --json`. A ticket's `since` is when it entered the queue; admission does not
+    change it
     (ETHOS beta.11 `host_admission.py`, `enter`)."""
     data = json.loads(text)["data"]
     entries = data["queue"]
@@ -526,8 +590,10 @@ def parse_queue(text: str) -> tuple[int, int, int, dict[int, dt.datetime]]:
 
 
 def longest_wait(waiting: dict[int, dt.datetime], start: dt.datetime, now: dt.datetime) -> float:
-    """The longest any of these tickets has waited while this slice held its slot, in seconds: from its queue time
-    or the slice's admission, whichever is later. The page slice's reopen line is measured this way (12-01: one
+    """The longest any of these tickets has waited while this slice held its slot, in seconds: from
+    its queue time
+    or the slice's admission, whichever is later. The page slice's reopen line is measured this way
+    (12-01: one
     ticket's wait, not a stretch in which several tickets waited one after another)."""
     return (
         max((now - max(since, start)).total_seconds() for since in waiting.values())
@@ -537,8 +603,10 @@ def longest_wait(waiting: dict[int, dt.datetime], start: dt.datetime, now: dt.da
 
 
 def ethos_bin(cfg: dict) -> tuple[str | None, str]:
-    """The `ethos` that libexec/queue-ticket.py's find_ethos resolves at `ticket_root`, the one rule for every queue
-    entry on this host, or None with its reason. launchd's PATH holds mise and no `ethos`, so this is the pin."""
+    """The `ethos` that libexec/queue-ticket.py's find_ethos resolves at `ticket_root`, the one rule
+    for every queue
+    entry on this host, or None with its reason. launchd's PATH holds mise and no `ethos`, so this
+    is the pin."""
     found, source = QUEUE_TICKET.find_ethos(
         str(cfg["ticket_root"]), timeout=cfg["queue_read_seconds"]
     )
@@ -546,7 +614,8 @@ def ethos_bin(cfg: dict) -> tuple[str | None, str]:
 
 
 def queue_state(cfg: dict) -> tuple[tuple[int, int, int] | None, str]:
-    """The host queue now, or None with the reason when the read fails or runs past `queue_read_seconds`."""
+    """The host queue now, or None with the reason when the read fails or runs past
+    `queue_read_seconds`."""
     exe, why = ethos_bin(cfg)
     if exe is None:
         return None, why
@@ -572,8 +641,10 @@ def page_slice_number(st: dict, night: str) -> int:
 
 
 def decide(cfg: dict, now: dt.datetime, is_calm: bool, pending: int, st: dict) -> str | None:
-    """The slice to queue now, or None. At night: consolidation first, then page slices until the night is closed or
-    `page_slices_per_night` is reached (one when absent), with a consolidation slice between two page slices while
+    """The slice to queue now, or None. At night: consolidation first, then page slices until the
+    night is closed or
+    `page_slices_per_night` is reached (one when absent), with a consolidation slice between two
+    page slices while
     facts are pending."""
     if not is_calm or now.timestamp() < st.get("cooldown_until", 0):
         return None
@@ -644,7 +715,7 @@ def slice_run(cfg: dict, kind: str) -> int:
     quiet = 0
     peak_swap, peak_press = swap or 0.0, press
     read_failed_logged = False
-    admitted, kept_waiting = dt.datetime.now(dt.timezone.utc), 0.0
+    admitted, kept_waiting = dt.datetime.now(dt.UTC), 0.0
     while stop == "time" and time.time() - t0 < limit:
         time.sleep(30)
         press, swap = readings()
@@ -662,7 +733,7 @@ def slice_run(cfg: dict, kind: str) -> int:
                 break
             elif now_q is not None and len(now_q) > 3:
                 kept_waiting = max(
-                    kept_waiting, longest_wait(now_q[3], admitted, dt.datetime.now(dt.timezone.utc))
+                    kept_waiting, longest_wait(now_q[3], admitted, dt.datetime.now(dt.UTC))
                 )
         if kind == "consolidation":
             if not ops(cfg, "consolidation"):
@@ -673,7 +744,8 @@ def slice_run(cfg: dict, kind: str) -> int:
                 stop = "done"
     kinds = ["consolidation"] if kind == "consolidation" else ["refresh_mental_model"]
     log(cfg, f"STOP {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; cancelling")
-    # Pages: the API reload just below ends any refresh still running, so only consolidation waits to settle.
+    # Pages: the API reload just below ends any refresh still running, so only consolidation waits
+    # to settle.
     n_cancelled, cancelled = cancel(cfg, kinds, settle=kind == "consolidation")
     if kind == "pages":
         set_api(cfg, pages=False)
@@ -709,11 +781,16 @@ def slice_run(cfg: dict, kind: str) -> int:
     waited = ""
     if kind == "pages" and cfg.get("yield_to_waiting"):
         over = kept_waiting > cfg.get("page_wait_reopen_minutes", 15) * 60
-        waited = f"; longest ticket wait during the slice {kept_waiting / 60:.1f} min{' OVER the reopen line' if over else ''}"
+        waited = (
+            f"; longest ticket wait during the slice {kept_waiting / 60:.1f} min"
+            f"{' OVER the reopen line' if over else ''}"
+        )
     log(
         cfg,
-        f"DONE {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; pending facts {before} -> {after};"
-        f" {cancelled}; unloaded {', '.join(unloaded) or 'none'}; peak swap {peak_swap:.1f}GiB, highest pressure {peak_press}"
+        f"DONE {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; "
+        f"pending facts {before} -> {after};"
+        f" {cancelled}; unloaded {', '.join(unloaded) or 'none'}; "
+        f"peak swap {peak_swap:.1f}GiB, highest pressure {peak_press}"
         f"{waited}{following}",
     )
     return 0
@@ -733,7 +810,8 @@ def main() -> int:
     if any(api_env(cfg).get(k) != v for k, v in IDLE_KEYS.items()):
         log(
             cfg,
-            f"IDLE restored (API was not idle); reload {'ok' if set_api(cfg, pages=False) else 'FAILED'}",
+            f"IDLE restored (API was not idle); "
+            f"reload {'ok' if set_api(cfg, pages=False) else 'FAILED'}",
         )
     now = dt.datetime.now()
     st = state(cfg)
@@ -752,7 +830,8 @@ def main() -> int:
             )
             log(
                 cfg,
-                f"WAITING (pressure={press or 'empty'} swap={swap}); no slice is queued until {until}",
+                f"WAITING (pressure={press or 'empty'} swap={swap}); "
+                f"no slice is queued until {until}",
             )
         return 0
     try:
@@ -770,9 +849,9 @@ def main() -> int:
             save_state(cfg, st)
             log(
                 cfg,
-                f"NO ETHOS ({why}); no slice is queued until `mise which ethos` answers in {cfg['ticket_root']},"
-                " whose .config/mise pins it: `mise install --locked` there installs the pin (`mise use` would"
-                " change it)",
+                f"NO ETHOS ({why}); no slice is queued until `mise which ethos` "
+                f"answers in {cfg['ticket_root']}, whose .config/mise pins it: "
+                "`mise install --locked` there installs the pin (`mise use` would change it)",
             )
         return 1
     if cfg.get("yield_to_waiting"):
@@ -786,7 +865,8 @@ def main() -> int:
                 save_state(cfg, st)
                 log(
                     cfg,
-                    f"BUSY ({now_q[0]} tickets for {now_q[1]} slots); no slice is queued until a slot is free",
+                    f"BUSY ({now_q[0]} tickets for {now_q[1]} slots); "
+                    "no slice is queued until a slot is free",
                 )
             return 0
     log(cfg, f"START {kind} queued (pressure={press} swap={swap:.1f}GiB; {pending} facts pending)")

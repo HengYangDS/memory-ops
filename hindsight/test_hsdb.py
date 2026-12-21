@@ -1,4 +1,6 @@
-"""Tests for hsdb.py: the child interpreter runs isolated, so the caller's cwd cannot shadow a stdlib module."""
+"""Tests for hsdb.py: the child interpreter runs isolated, so the caller's cwd cannot
+shadow a stdlib module."""
+
 from __future__ import annotations
 
 import json
@@ -20,7 +22,8 @@ class ChildIsolationTest(unittest.TestCase):
         def fake(cmd, **kw):
             calls.append((cmd, kw))
             out = {"lsof": "4321\n", "ps": "HINDSIGHT_API_DATABASE_URL=postgres://x\n"}.get(
-                cmd[0], json.dumps([{"a": 1}]))
+                cmd[0], json.dumps([{"a": 1}])
+            )
             return types.SimpleNamespace(stdout=out, stderr="", returncode=0)
 
         with mock.patch.object(hsdb.subprocess, "run", fake):

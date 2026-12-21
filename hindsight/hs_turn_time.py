@@ -1,32 +1,46 @@
 """Date each conversation retain by the turns it carries, not by the session's first turn.
 
-A Hindsight OperationValidatorExtension (the documented extension point; no vendor code is changed). Coding-agent
-plugins write a session as one `conversation:<id>` document and send every write-back, appends included, with the
-session's first-turn time as the item timestamp (vectorize-io/hindsight#5210). In `chunks` extraction mode each new chunk
-is stored with that date, so a chunk written today about today's turns is dated the day the session started, and recall's
-recency ranking cannot tell new from old. Each turn line in the content already carries its own `"timestamp"`.
+A Hindsight OperationValidatorExtension (the documented extension point; no vendor code is changed).
+Coding-agent
+plugins write a session as one `conversation:<id>` document and send every write-back, appends
+included, with the
+session's first-turn time as the item timestamp (vectorize-io/hindsight#5210). In `chunks`
+extraction mode each new chunk
+is stored with that date, so a chunk written today about today's turns is dated the day the session
+started, and recall's
+recency ranking cannot tell new from old. Each turn line in the content already carries its own
+`"timestamp"`.
 
-This validator moves an item's `event_date` forward to the newest timestamp of its own turn lines. A turn line is a whole
-line that parses as a JSON object with a string `role` and a `timestamp`; timestamps quoted inside a turn's content (pasted
-logs, tool output) are not read. It never moves a date backward, never sets one later than now plus a small slack, leaves
-items without turn lines unchanged, and never rejects. Every call adds to counters logged once per hour, so a validator
+This validator moves an item's `event_date` forward to the newest timestamp of its own turn lines. A
+turn line is a whole
+line that parses as a JSON object with a string `role` and a `timestamp`; timestamps quoted inside a
+turn's content (pasted
+logs, tool output) are not read. It never moves a date backward, never sets one later than now plus
+a small slack, leaves
+items without turn lines unchanged, and never rejects. Every call adds to counters logged once per
+hour, so a validator
 that stopped working shows as seen > 0 with moved = 0 rather than as silence.
 
-Stopgap: remove when the plugin sends per-message times or the server derives them per chunk (#5210); the daily audit
+Stopgap: remove when the plugin sends per-message times or the server derives them per chunk
+(#5210); the daily audit
 (`date_audit.py`) shows whether stored dates still lag their own turns.
 
 Load (launchd environment of the API process; the worker runs in it):
   PYTHONPATH=<this folder>
   HINDSIGHT_API_OPERATION_VALIDATOR_EXTENSION=hs_turn_time:TurnTimeValidator
 """
+
 from __future__ import annotations
 
 import json
 import logging
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from hindsight_api.extensions.operation_validator import OperationValidatorExtension, ValidationResult
+from hindsight_api.extensions.operation_validator import (
+    OperationValidatorExtension,
+    ValidationResult,
+)
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +62,7 @@ def _parse(value) -> datetime | None:
             dt = datetime.fromisoformat(text)
         except ValueError:
             return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def newest_turn_time(content: str) -> datetime | None:
@@ -71,13 +85,14 @@ def newest_turn_time(content: str) -> datetime | None:
 
 
 def redate(item: dict, now: datetime | None = None) -> tuple[dict | None, str]:
-    """(item with `event_date` moved to its newest turn time, or None to keep it as sent; the reason)."""
+    """(item with `event_date` moved to its newest turn time, or None to keep it as sent;
+    the reason)."""
     if "event_date" in item and item["event_date"] is None:  # the caller said "no date"
         return None, "no_date"
     newest = newest_turn_time(item.get("content") or "")
     if newest is None:
         return None, "no_turns"
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     if newest > now + FUTURE_SLACK:
         return None, "future"
     sent = _parse(item.get("event_date"))
@@ -91,7 +106,15 @@ def redate(item: dict, now: datetime | None = None) -> tuple[dict | None, str]:
 class TurnTimeValidator(OperationValidatorExtension):
     def __init__(self, config: dict[str, str]):
         super().__init__(config)
-        self._counts = {"seen": 0, "moved": 0, "no_turns": 0, "current": 0, "future": 0, "no_date": 0, "errors": 0}
+        self._counts = {
+            "seen": 0,
+            "moved": 0,
+            "no_turns": 0,
+            "current": 0,
+            "future": 0,
+            "no_date": 0,
+            "errors": 0,
+        }
         self._since = time.time()
 
     def _tally(self, reason: str, n: int = 1) -> None:
@@ -112,7 +135,12 @@ class TurnTimeValidator(OperationValidatorExtension):
                 changed += new is not None
             if not changed:
                 return ValidationResult.accept()
-            log.info("hs_turn_time: re-dated %d of %d retain items in bank %s", changed, len(contents), ctx.bank_id)
+            log.info(
+                "hs_turn_time: re-dated %d of %d retain items in bank %s",
+                changed,
+                len(contents),
+                ctx.bank_id,
+            )
             return ValidationResult.accept_with(contents=contents)
         except Exception:  # noqa: BLE001 - never block a retain over dating
             self._counts["errors"] += 1
