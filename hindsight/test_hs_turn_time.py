@@ -12,8 +12,10 @@ from datetime import UTC, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     from hs_turn_time import TurnTimeValidator, newest_turn_time, redate  # noqa: E402
+
+    _IMPORT_ERROR = None
 except ModuleNotFoundError as error:  # the host's own interpreter has no hindsight_api
-    raise unittest.SkipTest(f"hs_turn_time runs inside Hindsight's Python: {error}") from error
+    _IMPORT_ERROR = error
 
 NOW = datetime(2026, 11, 25, 7, 30, tzinfo=UTC)
 
@@ -25,6 +27,9 @@ def jsonl(*stamps, content=None):
     )
 
 
+@unittest.skipIf(
+    _IMPORT_ERROR is not None, f"hs_turn_time runs inside Hindsight's Python: {_IMPORT_ERROR}"
+)
 class Redate(unittest.TestCase):
     def test_append_slice_moves_to_newest_turn(self):
         item = {
