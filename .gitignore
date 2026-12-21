@@ -1,0 +1,5 @@
+# Bytecode that Python writes when the tests import the scripts.
+__pycache__/
+
+# Local evidence and generated output.
+/build/

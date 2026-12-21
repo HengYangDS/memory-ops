@@ -1,0 +1,9 @@
+# ETHOS, for the host queue: hindsight/hindsight-night.py asks `mise which ethos` here and runs
+# each slice under `ethos host run`. Only this Mac runs the host scripts, so the lock holds one platform.
+[tools]
+"github:HengYangDS/ethos" = "0.2.0-beta.16"
+
+[settings]
+locked = true
+lockfile_platforms = ["macos-arm64"]
+locked_verify_provenance = true
