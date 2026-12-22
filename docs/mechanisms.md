@@ -29,6 +29,14 @@ outside this repository.
   retain on stop, pages via the API's sweep. `autoInject` is `none` since
   2026-12-21; recall is available on demand through the `hindsight` MCP tools
   (`hindsight_search_pages`, `hindsight_read_page`, `hindsight_reflect`).
+- Documents: on 2026-12-22 01:44 CST, bank `coding-agent::aigw-cli` stored
+  the 2026-12-21 aigw-cli daily review
+  `aigw-cli-2026-12-21-screen-surface-ernie-5-1--b4530655a5fbbfadf966eb9928815dc30307991f9ad947844a7cdb5ae362759b`
+  (28,688 characters, 51 memory units). API `original_text` matched
+  `~/projects/aigw-cli/build/evidence/retrospective-20261221/aigw-cli.md`
+  character for character. The retain was enqueued at 01:30:42, delayed by the
+  API outage from 01:31:33 to 01:40 during the `hs_turn_time` path failure, and
+  completed at 01:44:00.
 - Model-work slice job: `hindsight/hindsight-night.py`, launchd
   `io.local.hindsight-night`, config `hindsight/hindsight-night.toml` linked at
   `~/.config/hindsight-night/config.toml`, state under
