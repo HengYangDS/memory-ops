@@ -24,6 +24,16 @@ outside this repository.
   after that path caused a restart loop on a missing `hs_turn_time` module
   (backup at
   `~/.hindsight/profiles/io.vectorize.hindsight.api.plist.pre-pythonpath-20261222`).
+- Runtime and carried patch: `hindsight-api` 1.3.3 runs from 2026-12-22
+  (pid 81848, started 12:20:39 CST). D-42's local consolidation bound is
+  ported to 1.3.3: stock `consolidator.py` sha256
+  `cbd86fb4c4d61f4fd789e3bbb9e01670d270e26684d6ff5330441dcb0780c825`,
+  bounded installed sha256
+  `284d546b23bac1284ad33c36f4f76c1b5632d0a0176bcc0e127651692ac2abf8`;
+  handoff and rollback copies are in
+  `~/projects/handoffs/2026-12-22-hindsight-133/`. The daily audit step 5b
+  compares the installed file with
+  `~/projects/handoffs/2026-12-22-hindsight-133/consolidator.py.1.3.3-bounded-installed`.
 - Coding-agent client: `~/.hindsight/coding-agent.json`, one bank per git
   project (`coding-agent::{gitProject}`), opt-in per repository, session
   retain on stop, pages via the API's sweep. `autoInject` is `none` since
