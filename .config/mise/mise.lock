@@ -3,14 +3,14 @@
 lockfile_version = 5
 
 [[tools."github:HengYangDS/ethos"]]
-version = "0.2.0-beta.16"
+version = "0.2.0-beta.18"
 backend = "github:HengYangDS/ethos"
-specifiers = ["0.2.0-beta.16"]
+specifiers = ["0.2.0-beta.18"]
 
 [tools."github:HengYangDS/ethos"."platforms.macos-arm64"]
-checksum = "sha256:a38b2cd6cbbb60b787db29c7d456c958011c0944279c4400720ffcf3f457e337"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.16/ethos-0.2.0-beta.16-macos-arm64.tar.gz"
-url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/893830447"
+checksum = "sha256:779eacf6c00228cc4d212f5abfc5faf2d7c51458aa0aacd9d858007631b06bc2"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.18/ethos-0.2.0-beta.18-macos-arm64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/921892360"
 provenance = "github-attestations"
 
 [[tools.python]]

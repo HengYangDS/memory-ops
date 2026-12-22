@@ -1,5 +1,13 @@
 profile_id = "memory-ops"
 
+[screen]
+modules = [
+  "hindsight/date_audit.py",
+  "hindsight/duplicate_audit.py",
+  "hindsight/hindsight-night.py",
+  "hindsight/llm_stats.py",
+]
+
 [openspec]
 material_paths = [
   "**",
