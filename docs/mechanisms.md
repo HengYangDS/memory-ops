@@ -69,8 +69,12 @@ and stay outside this repository.
   (320 files) across project stores, all referenced by their own `MEMORY.md`;
   79 same-name/different-content groups; 212 files in the global store are
   not in `MEMORY.md` but are linked from other memory files; several oversized
-  files exist (largest 632 KB, 611 KB, 606 KB). Duplicate consolidation and
-  stale-content review remain open.
+  files exist (largest 632 KB, 611 KB, 606 KB). On 2026-12-23 the 176
+  duplicate copies outside one canonical file per group were replaced with
+  APFS copy-on-write clones; `MEMORY.md` indexes were not changed. Backups,
+  manifest and rollback script are in
+  `~/projects/handoffs/2026-12-23-claude-memory-dedupe/`. Stale-content review
+  remains open.
 - Session transcripts: 33,638 JSONL files, 48.45 GB; `cleanupPeriodDays` is 365. These are harness session logs, not memory stores.
 
 ## Codex memory
@@ -106,8 +110,7 @@ and stay outside this repository.
 
 - Add read-only audits for Claude Code, Codex and Hermes memory stores to this
   repository, including duplicate/stale/oversized checks and retention/backup.
-- Decide consolidation of the 144 Claude duplicate groups and review of
-  oversized memory files; do not delete memory content without an approved
-  plan and backup.
+- Review oversized Claude memory files and stale-content claims; do not
+  delete memory content without an approved plan and backup.
 - Review the OMH pending cards and decide backup/retention for the large
   session-log stores.
