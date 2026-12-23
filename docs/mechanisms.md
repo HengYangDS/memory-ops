@@ -7,12 +7,12 @@ relations: {}
 
 # Memory mechanisms on this host
 
-Inventory as of 2026-12-21. `memory-ops` owns the operations, configuration
-and audits of every mechanism below; mechanisms that emerged from agent
-harnesses keep their native stores until a migration is designed and accepted.
-Rules files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), Skills, and code indexes
-such as the `codebase-memory` MCP server are not memory mechanisms and stay
-outside this repository.
+Inventory and audit as of 2026-12-23. `memory-ops` owns the operations,
+configuration and audits of every mechanism below; mechanisms that emerged
+from agent harnesses keep their native stores until a migration is designed
+and accepted. Rules files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), Skills, and
+code indexes such as the `codebase-memory` MCP server are not memory mechanisms
+and stay outside this repository.
 
 ## Hindsight
 
@@ -24,16 +24,17 @@ outside this repository.
   after that path caused a restart loop on a missing `hs_turn_time` module
   (backup at
   `~/.hindsight/profiles/io.vectorize.hindsight.api.plist.pre-pythonpath-20261222`).
-- Runtime and carried patch: `hindsight-api` 1.3.3 runs from 2026-12-22
-  (pid 81848, started 12:20:39 CST). D-42's local consolidation bound is
-  ported to 1.3.3: stock `consolidator.py` sha256
+- Runtime and carried patch: `hindsight-api` 1.4.0 runs from 2026-12-23
+  12:21 CST (pid 51457, after the 10:13 toolchain upgrade replaced the
+  package). D-42's local consolidation bound was re-applied to 1.4.0:
+  stock `consolidator.py` sha256
   `cbd86fb4c4d61f4fd789e3bbb9e01670d270e26684d6ff5330441dcb0780c825`,
   bounded installed sha256
   `284d546b23bac1284ad33c36f4f76c1b5632d0a0176bcc0e127651692ac2abf8`;
   handoff and rollback copies are in
   `~/projects/handoffs/2026-12-22-hindsight-133/`. The daily audit step 5b
   compares the installed file with
-  `~/projects/handoffs/2026-12-22-hindsight-133/consolidator.py.1.3.3-bounded-installed`.
+  `~/projects/handoffs/2026-12-22-hindsight-133/consolidator.py.1.4.0-bounded-installed`.
 - Coding-agent client: `~/.hindsight/coding-agent.json`, one bank per git
   project (`coding-agent::{gitProject}`), opt-in per repository, session
   retain on stop, pages via the API's sweep. `autoInject` is `none` since
@@ -57,36 +58,56 @@ outside this repository.
 ## Claude Code auto memory
 
 - Per-project stores: `~/.claude/projects/<project>/memory/`, one Markdown
-  file per fact plus `MEMORY.md` as the session-loaded index. 255 real project
-  directories on 2026-12-21, 1,227 files, 9.0 MB, 24 with a `MEMORY.md`.
+  file per fact plus `MEMORY.md` as the session-loaded index. On 2026-12-23:
+  25 non-empty project stores, 1,234 Markdown files, about 9.0 MB; 25
+  `MEMORY.md` indexes with 997 local links and 0 broken links. 193 empty
+  `memory/` directories were removed on 2026-12-23; all remaining stores have
+  files.
 - Machine-wide store: `~/.claude/projects/-Users-yheng/memory/`, 258 files,
-  1.65 MB; `MEMORY.md` is 7.1 KB and loaded into every session in `~/`.
-- Removed on 2026-12-21: 50,846 empty `memory/`-only project directories under
-  `~/.claude/projects/` mapped from deleted `/private/var/.../T/` and
-  `/private/tmp/` `remember-summarizer-cwd-*` paths (last written 2026-11-27,
-  no process, command or config referenced them). The 377 temp project
-  directories that hold session jsonl (`repowise-claude-cli-*`) and the 255
-  real project memory stores were left in place.
-- Not yet audited or backed up by this repository.
+  1.65 MB; `MEMORY.md` is 7.3 KB and loaded into every session in `~/`.
+- Findings from the 2026-12-23 audit: 144 exact-content duplicate groups
+  (320 files) across project stores, all referenced by their own `MEMORY.md`;
+  79 same-name/different-content groups; 212 files in the global store are
+  not in `MEMORY.md` but are linked from other memory files; several oversized
+  files exist (largest 632 KB, 611 KB, 606 KB). Duplicate consolidation and
+  stale-content review remain open.
+- Session transcripts: 33,638 JSONL files, 48.45 GB; `cleanupPeriodDays` is 365. These are harness session logs, not memory stores.
 
 ## Codex memory
 
-- `~/.codex/memories/`: `MEMORY.md` (229 KB), `memory_summary.md` (13 KB),
-  `raw_memories.md` (23 KB); `~/.codex/memories_v2/memory_summary.md` (268 B)
-  is an empty v1 stub.
+- `~/.codex/memories/`: 328 files, 973 KB; `MEMORY.md` (229 KB, 1,624 lines),
+  `memory_summary.md` (13 KB), `raw_memories.md` (23 KB, updated 2026-12-23);
+  the directory has its own Git baseline (`c4e9799`).
+  `~/.codex/memories_v2/memory_summary.md` (268 B) is an empty v1 stub.
 - Enabled in `~/.codex/config.toml` (`[memories]` `generate_memories = true`,
   `use_memories = true`). Curation uses the `codex-memory-curator` Skill.
-- Not yet audited or backed up by this repository.
+- The 2026-12-23 curator inventory/risk scan found repo-specific, temporary,
+  absolute-language and sensitive-category mentions; most were generated
+  `.git`/`.tmp` noise, and no duplicate long lines were found in `MEMORY.md`.
+  Content curation remains open.
+- Session logs: 1,466 JSONL files, 20.1 GB; `archived_sessions` 6,165 files,
+  11.7 GB.
 
 ## Hermes memory
 
 - `~/.hermes/memories/MEMORY.md` (3.2 KB) and `USER.md` (1.7 KB), enabled in
   `~/.hermes/config.yaml` (`memory.memory_enabled = true`,
-  `memory_char_limit = 2200`). Curation uses the `omh-memory-curation` Skill.
-- Not yet audited or backed up by this repository.
+  `memory_char_limit = 2200`, `user_char_limit = 1375`, `provider: omh`).
+  Curation uses the `omh-memory-curation` Skill.
+- On 2026-12-23 the stale USER.md claim that the single `workstation` command
+  is preferred was corrected to match MEMORY.md: the old `agent`/`workstation`
+  controllers are removed. Backup:
+  `~/projects/handoffs/2026-12-23-memory-cleanup-backups/USER.md.bak`.
+- OMH review queue: 10 pending cards on 2026-12-23, one marked blocked; they
+  remain for review under the `omh-memory-curation` procedure.
+- Session logs: 61 files, 6.6 MB; `state.db` 492 MB.
 
 ## Open items
 
-- Confirm which stores are actively loaded by each harness and how they are
-  bounded; add read-only audits and size checks here.
-- Decide retention and backup for each store before any migration.
+- Add read-only audits for Claude Code, Codex and Hermes memory stores to this
+  repository, including duplicate/stale/oversized checks and retention/backup.
+- Decide consolidation of the 144 Claude duplicate groups and review of
+  oversized memory files; do not delete memory content without an approved
+  plan and backup.
+- Review the OMH pending cards and decide backup/retention for the large
+  session-log stores.
