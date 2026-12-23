@@ -89,6 +89,17 @@ There is no merged store and no sync between them.
   `io.local.hindsight-night`, config `hindsight/hindsight-night.toml` linked at
   `~/.config/hindsight-night/config.toml`, state under
   `~/.local/state/hindsight-night/`.
+- Consolidation backlog, recorded on the owner's word of 2026-12-23 23:54: 1,635 facts waited in 120 banks at 23:56, most
+  in `coding-agent::yheng` (683), `coding-agent::ethos` (318) and `coding-agent::aigw-cli` (214), as the aigw-cli session
+  read it from `pending_consolidation` in each bank's stats. By the slice job's log the backlog was 7 at the end of 12-12
+  and 2,064 at the start of 12-20. The job runs only in a free host slot and yields to a waiting ticket: on 12-23 it ran
+  67 slices for 470 minutes, 61 of them ended by yielding, and consolidated 817 facts while the backlog still rose from
+  1,450 to 1,630.
+- What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
+  new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
+  21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day
+  and once built a wrong answer from memories of 12-07. Only 7 of that bank's 28 pages had been refreshed since 12-20.
+  For a recent event, use recall or the source file.
 - Audits: `hindsight/date_audit.py`, `hindsight/duplicate_audit.py`,
   `hindsight/llm_stats.py`.
 
@@ -147,7 +158,8 @@ There is no merged store and no sync between them.
 
 - Codex: see one delivery in the desktop app; the live turn was `codex exec`.
 - Hindsight: the committee advises stopping its model work and keeping its saving and search. The owner has not
-  decided. Removal is considered only after 14 days with no message missed and a ledger restore that worked.
+  decided; the consolidation backlog above bears on it. Removal is considered only after 14 days with no message missed
+  and a ledger restore that worked.
 - Claude Code: archive, never delete, the stores of projects that are gone. Their files quote the owner's words, some
   of which were found nowhere else, so the typed messages are exported first.
 - Codex: check the cleanup after the next consolidation.
