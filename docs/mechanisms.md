@@ -75,8 +75,9 @@ There is no merged store and no sync between them.
 - Coding-agent client: `~/.hindsight/coding-agent.json`, one bank per git
   project (`coding-agent::{gitProject}`), opt-in per repository, session
   retain on stop, pages via the API's sweep. `autoInject` is `none` since
-  2026-12-21; recall is available on demand through the `hindsight` MCP tools
-  (`hindsight_search_pages`, `hindsight_read_page`, `hindsight_reflect`).
+  2026-12-21, so memory is looked up on demand. No MCP tool searches the stored facts directly:
+  `hindsight_search_pages` and `hindsight_read_page` read the pages, and `hindsight_reflect` starts from the pages and
+  may go on to the facts. For a direct search use `hindsight memory recall`.
 - Documents: on 2026-12-22 01:44 CST, bank `coding-agent::aigw-cli` stored
   the 2026-12-21 aigw-cli daily review
   `aigw-cli-2026-12-21-screen-surface-ernie-5-1--b4530655a5fbbfadf966eb9928815dc30307991f9ad947844a7cdb5ae362759b`
@@ -95,10 +96,18 @@ There is no merged store and no sync between them.
   and 2,064 at the start of 12-20. The job runs only in a free host slot and yields to a waiting ticket: on 12-23 it ran
   67 slices for 470 minutes, 61 of them ended by yielding, and consolidated 817 facts while the backlog still rose from
   1,450 to 1,630.
+- Cleared once on a gateway model, 2026-12-24 00:46 to 01:56, on the owner's word (D-236): every bank except
+  `coding-agent::yheng` and `coding-agent::data-department-recruitment`, whose 715 facts wait for the local model. 1,051
+  requests to Claude Haiku 5.5 on DMXAPI, none failed, about 13 yuan at Anthropic's list price; the main run took 932
+  facts in 61 minutes. It ran in a process of its own, so the service kept its settings. It is no standing change: the
+  local model goes on, and about 1,000 facts arrive a day. Record, scripts and the way back:
+  `~/projects/handoffs/2026-12-24-hindsight-gateway-trial/`.
 - What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
   new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
   21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day
-  and once built a wrong answer from memories of 12-07. Only 7 of that bank's 28 pages had been refreshed since 12-20.
+  and once built a wrong answer from memories of 12-07. By the service's log each of its four reflect calls that night
+  stopped after one search of the pages; why it did not go on is not known. Only 7 of that bank's 28 pages had been
+  refreshed since 12-20.
   For a recent event, use recall or the source file.
 - Audits: `hindsight/date_audit.py`, `hindsight/duplicate_audit.py`,
   `hindsight/llm_stats.py`.
@@ -157,9 +166,12 @@ There is no merged store and no sync between them.
 ## Open items
 
 - Codex: see one delivery in the desktop app; the live turn was `codex exec`.
-- Hindsight: the committee advises stopping its model work and keeping its saving and search. The owner has not
-  decided; the consolidation backlog above bears on it. Removal is considered only after 14 days with no message missed
-  and a ledger restore that worked.
+- Hindsight: the committee advised stopping its model work (131 hours in the 14 days to 2026-12-23) and keeping its
+  saving and search. The owner decided on 2026-12-24 00:16 not to stop it for now (「先不停」, D-235), so the local
+  consolidation goes on as set. Removal is considered only after 14 days with no message missed and a ledger restore that
+  worked.
+- Hindsight: the exports made before the clearing, `~/.local/state/hindsight-gateway-20261224/`, hold memory text; delete
+  them on 2026-12-31.
 - Claude Code: archive, never delete, the stores of projects that are gone. Their files quote the owner's words, some
   of which were found nowhere else, so the typed messages are exported first.
 - Codex: check the cleanup after the next consolidation.
