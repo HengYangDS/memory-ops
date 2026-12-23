@@ -1,5 +1,6 @@
 """Tests for the words audit: a missed, an unread and an uncovered conversation each show."""
 
+import collections
 import importlib.util
 import json
 import pathlib
@@ -50,7 +51,7 @@ class WordsAudit(unittest.TestCase):
                 for path in conversations
             ],
             lambda _session, cwd: cwd == "/work/in",
-            {words_audit.key(m) for m in stored},
+            collections.Counter(words_audit.key(m) for m in stored),
             {path.stem for path in conversations} if delivered is None else delivered,
             SINCE,
             UNTIL,
@@ -64,7 +65,7 @@ class WordsAudit(unittest.TestCase):
     def test_one_answer_of_a_form_missing_is_reported(self):
         answers = [message(1, "control", index=0), message(1, "control", index=1)]
         problems, *_ = self.run_audit({self.transcript("abcdefghij"): answers}, answers[:1])
-        self.assertEqual(problems, ["MISSED  claude-code abcdefgh in /work/in: 1 of 2"])
+        self.assertEqual(problems, ["MISSED  claude-code abcdefghij in /work/in: 1 of 2"])
 
     def test_only_the_owners_messages_inside_the_window_count(self):
         said = [
@@ -103,9 +104,31 @@ class WordsAudit(unittest.TestCase):
             problems, ["UNDELIVERED  codex a in /work/in: no projection was ever sent to it"]
         )
 
+    def test_a_lost_answer_shows_although_another_of_its_form_has_the_same_key(self):
+        answers = [message(1, "control", agent="hermes")] * 2
+        problems, *_ = self.run_audit({self.transcript("a"): answers}, answers[:1], agent="hermes")
+        self.assertEqual(problems, ["MISSED  hermes a in /work/in: 1 of 2"])
+
+    def test_a_conversation_two_records_claim_is_unread_and_the_next_is_still_read(self):
+        def serves(session, _cwd):
+            if session == "a":
+                raise ValueError("two records serve it")
+            return True
+
+        said = [("claude-code", s, lambda: "/work/in", lambda: [message(1)]) for s in "ab"]
+        stored = collections.Counter([words_audit.key(message(1))])
+        problems, inside, *_ = words_audit.audit(said, serves, stored, {"b"}, SINCE, UNTIL)
+        self.assertEqual((problems, inside), (["UNREAD  claude-code a: ValueError"], 1))
+
+    def test_a_conversation_deleted_while_the_audit_runs_does_not_stop_it(self):
+        gone = self.folder / "gone.jsonl"
+        self.assertEqual(words_audit.written_since([gone], 0), [])
+
     def test_a_conversation_without_a_folder_is_counted_by_agent(self):
         hermes = ("hermes", "s", lambda: None, lambda: [message(1, "pending", agent="hermes")])
-        found = words_audit.audit([hermes], lambda _s, cwd: bool(cwd), set(), set(), SINCE, UNTIL)
+        found = words_audit.audit(
+            [hermes], lambda _s, cwd: bool(cwd), collections.Counter(), set(), SINCE, UNTIL
+        )
         self.assertEqual((found[0], dict(found[2])), ([], {"hermes without a folder": 1}))
 
     def test_codex_logs_are_found_with_their_folder_and_a_huge_one_is_not_read(self):
@@ -113,9 +136,13 @@ class WordsAudit(unittest.TestCase):
         logs.mkdir(parents=True)
         name = "019f4fbf-b0b7-7e22-85ea-9c546512972e"
         path = logs / f"rollout-2031-01-02T00-00-00-{name}.jsonl"
-        path.write_text(json.dumps({"type": "session_meta", "payload": {"cwd": "/work/in"}}))
-        [(agent, session, folder, read)] = words_audit.codex(self.folder, 0, lambda _path: [])
-        self.assertEqual((agent, session, folder(), read()), ("codex", name, "/work/in", []))
+        header = {"id": name, "session_id": name, "cwd": "/work/in"}
+        path.write_text(json.dumps({"type": "session_meta", "payload": header}))
+        [(agent, session, folder, read)] = words_audit.codex(self.folder, 0, lambda _path: ["m"])
+        self.assertEqual((agent, session, folder(), read()), ("codex", name, "/work/in", ["m"]))
+        header["session_id"] = "its parent"
+        path.write_text(json.dumps({"type": "session_meta", "payload": header}))
+        self.assertEqual(read(), [])
         with path.open("ab") as log:
             log.truncate(words_audit.LARGEST + 1)
         self.assertRaises(words_audit.TooLarge, read)

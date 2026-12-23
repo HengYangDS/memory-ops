@@ -5,7 +5,7 @@ symphron's own extractors and looks up each typed message and control answer old
 in symphron's ledgers. Younger ones may still wait for their turn to end. The grace also covers what
 the product does not report itself: a conversation whose first read failed and that never had
 another turn. Codex and Hermes do not say who wrote a message, so there every message sent as the
-user's counts.
+user's counts. A Codex sub-agent's log is left out: its messages are the parent agent's.
 
 A conversation in scope with a prompt since COVERED_SINCE must also have had a delivery.
 
@@ -31,13 +31,15 @@ import sqlite3
 import subprocess
 import sys
 from collections import Counter
+from contextlib import suppress
 from itertools import chain
 from pathlib import Path
 
 GRACE_HOURS = 24
 OWN = ("own", "control")
-# From here on every agent is covered. Older Codex and Hermes messages were read in by hand.
-COVERED_SINCE = "2026-12-24T00:00:00"
+# From here on every agent is covered: symphron 0.9.0, the first to serve Hermes, was installed just
+# before. Older Codex and Hermes messages were read in by hand.
+COVERED_SINCE = "2026-12-23T14:10:00"
 LARGEST = 10**9  # bytes; reading a larger log would take the time the whole audit has
 # Read one by one on 2026-12-23 and meant for every project; check a new one before adding it.
 EVERY_PROJECT = frozenset({"C-2", "C-19", "R-15", "R-54"})
@@ -51,6 +53,10 @@ def key(fields: dict) -> tuple:
 
 class TooLarge(Exception):
     """A log that is not read, so that it is reported instead of stopping the audit."""
+
+
+class Damaged(Exception):
+    """A log with lines that cannot be read: a message on one of them would go unnoticed."""
 
 
 def typed(messages: list[dict], since: str, until: str) -> list[dict]:
@@ -97,23 +103,34 @@ def items_of(record: str) -> list[dict]:
     return json.loads(run.stdout)["items"]
 
 
+def written_since(paths, since: float) -> list[Path]:
+    """Listed at once: a conversation may be deleted while an earlier one is being read."""
+    found = []
+    for path in sorted(paths):
+        with suppress(FileNotFoundError):
+            if path.stat().st_mtime >= since:
+                found.append(path)
+    return found
+
+
 def claude_code(home: Path, since: float, extract):
-    for path in sorted((home / ".claude/projects").glob("*/*.jsonl")):
-        if path.stat().st_mtime >= since:
-            yield "claude-code", path.stem, lambda p=path: first_cwd(p), lambda p=path: extract(p)
+    for path in written_since((home / ".claude/projects").glob("*/*.jsonl"), since):
+        yield "claude-code", path.stem, lambda p=path: first_cwd(p), lambda p=path: extract(p)
 
 
 def codex(home: Path, since: float, extract):
     def read(path: Path):
         if path.stat().st_size > LARGEST:
             raise TooLarge
-        return extract(path)
+        with path.open(encoding="utf-8") as log:
+            header = json.loads(log.readline())["payload"]
+        # a sub-agent's log names its parent here
+        return [] if header.get("session_id", header["id"]) != header["id"] else extract(path)
 
     for folder in ("sessions", "archived_sessions"):
-        for path in sorted((home / ".codex" / folder).rglob("rollout-*.jsonl")):
-            if path.stat().st_mtime >= since:
-                name = path.stem[-36:]
-                yield "codex", name, lambda p=path: first_cwd(p), lambda p=path: read(p)
+        for path in written_since((home / ".codex" / folder).rglob("rollout-*.jsonl"), since):
+            name = path.stem[-36:]
+            yield "codex", name, lambda p=path: first_cwd(p), lambda p=path: read(p)
 
 
 def hermes(home: Path, since: float, extract):
@@ -129,25 +146,27 @@ def hermes(home: Path, since: float, extract):
         yield "hermes", name, lambda c=cwd: c, lambda n=name: extract(store, n)
 
 
-def audit(conversations, serves, stored: set, delivered: set, since: str, until: str):
+def audit(conversations, serves, stored: Counter, delivered: set, since: str, until: str):
     """(problem lines, typed messages in scope, typed outside by folder, conversations read)."""
     problems, inside, outside, read = [], 0, Counter(), 0
     for agent, session, folder, messages_of in conversations:
-        name = f"{agent} {session.removeprefix('local-')[:8]}"
+        name = f"{agent} {session.removeprefix('local-')[:13]}"
         try:
             messages = typed(messages_of(), since, until)
+            cwd = folder() if messages else None
+            served = bool(messages) and serves(session, cwd)
         except Exception as error:  # any refusal means unread, never zero messages
             problems.append(f"UNREAD  {name}: {type(error).__name__}")
             continue
         read += 1
         if not messages:
             continue
-        cwd = folder()
-        if not serves(session, cwd):
+        if not served:
             outside[cwd or f"{agent} without a folder"] += len(messages)
             continue
         inside += len(messages)
-        if missed := sum(key(m) not in stored for m in messages):
+        # counted, since the answers of one Hermes form share a key
+        if missed := (Counter(map(key, messages)) - stored).total():
             problems.append(f"MISSED  {name} in {cwd}: {missed} of {len(messages)}")
         if session not in delivered and any(map(prompted, messages)):
             problems.append(f"UNDELIVERED  {name} in {cwd}: no projection was ever sent to it")
@@ -164,21 +183,28 @@ def main() -> int:
     since = now - dt.timedelta(days=days)
     until = now - dt.timedelta(hours=GRACE_HOURS)
     declared = records(Path.home() / ".config/symphron", dt.date.today())
-    stored = {
+    stored = Counter(
         key(entry)
         for record in declared
         for _, entry in committed_entries(record["ledgers"] / "words.jsonl")[0]
-    }
+    )
     delivered = {
         json.loads(line)["session"]
         for record in declared
-        for line in (record["ledgers"] / "deliveries.jsonl").open(encoding="utf-8")
+        if (sent := record["ledgers"] / "deliveries.jsonl").exists()  # made at the first delivery
+        for line in sent.read_text(encoding="utf-8").splitlines()
     }
     recent = since.timestamp()
     covered = max(recent, dt.datetime.fromisoformat(COVERED_SINCE + "+00:00").timestamp())
 
     def rows(extract):
-        return lambda *where: [vars(m) for m in extract(*where).messages]
+        def read(*where):
+            found = extract(*where)
+            if found.unreadable_lines:
+                raise Damaged
+            return [vars(m) for m in found.messages]
+
+        return read
 
     home = Path.home()
     problems, inside, outside, read = audit(
