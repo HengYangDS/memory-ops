@@ -5,11 +5,14 @@ each typed message and control answer older than GRACE_HOURS in symphron's ledge
 still wait for their turn to end. The grace also covers what the product does not report itself: a
 conversation whose first read failed and that never had another turn.
 
-Prints counts, session id prefixes and folders, never a message. Exit 0 when nothing is missed, 2
-when a message in a record's scope is not stored, a conversation cannot be read, or no typed message
-is found at all, which means the audit itself no longer sees them. Messages typed outside every
-scope are counted, not flagged: the owner decides what a record covers. Codex and Hermes are not
-read yet.
+It also names each item in force that carries no path and is not in EVERY_PROJECT: such an item is
+sent to every conversation, which its writer may not have meant.
+
+Prints counts, item ids, session id prefixes and folders, never a message. Exit 0 when nothing is
+found, 2 when a message in a record's scope is not stored, a conversation cannot be read, an item
+has no path, or no typed message is found at all: then the audit itself no longer sees them.
+Messages typed outside every scope are counted, not flagged: the owner decides what a record covers.
+Codex and Hermes are not read yet.
 
 Run it with symphron's own interpreter, since the extractor is a package function:
     "$(dirname "$(readlink -f ~/.local/bin/symphron)")/python" -I words_audit.py [days=3]
@@ -20,12 +23,15 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 
 GRACE_HOURS = 24
 OWN = ("own", "control")
+# Read one by one on 2026-12-23 and meant for every project; check a new one before adding it.
+EVERY_PROJECT = frozenset({"C-2", "C-19", "R-15", "R-54"})
 # `question` is left out: the ledger stores it with secrets redacted, so it need not match.
 KEYS = ("agent", "session", "message_id", "timestamp", "index")
 
@@ -49,6 +55,21 @@ def first_cwd(transcript: Path) -> str | None:
                 except ValueError:
                     continue
     return None
+
+
+def unscoped(items: list[dict]) -> list[str]:
+    """The items in force that reach every conversation without having been accepted for that."""
+    return [
+        f"UNSCOPED  {item['id']} ({item['level']}) has no path"
+        for item in items
+        if item["state"] == "active" and not item["applies"] and item["id"] not in EVERY_PROJECT
+    ]
+
+
+def items_of(record: str) -> list[dict]:
+    command = ["symphron", "item", "list", "--record", record, "--json"]
+    run = subprocess.run(command, capture_output=True, text=True, timeout=60, check=True)
+    return json.loads(run.stdout)["items"]
 
 
 def audit(transcripts, extract, serves, stored: set, since: str, until: str):
@@ -101,6 +122,9 @@ def main() -> int:
         since.isoformat(),
         until.isoformat(),
     )
+    for record in declared:
+        if record["scope"]:  # one that names conversations only reaches no other
+            problems += unscoped(items_of(record["name"]))
     if read and not inside and not outside:
         problems.append("NONE  no typed message found; check the audit before trusting it")
     total = inside + sum(outside.values())
@@ -110,7 +134,7 @@ def main() -> int:
     )
     for folder, count in outside.most_common(5):
         print(f"OUTSIDE  {count} in {folder}")
-    print("\n".join(problems) or "OK  every message in scope is stored")
+    print("\n".join(problems) or "OK  every message in scope is stored, every item has its paths")
     return 2 if problems else 0
 
 

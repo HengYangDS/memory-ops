@@ -85,6 +85,14 @@ class WordsAudit(unittest.TestCase):
         )
         self.assertEqual((problems, inside, dict(outside)), ([], 0, {"/work/out": 2}))
 
+    def test_only_a_new_item_in_force_without_a_path_is_named(self):
+        def item(name, state="active", applies=None):
+            return {"id": name, "level": "decision", "state": state, "applies": applies}
+
+        accepted = next(iter(words_audit.EVERY_PROJECT))
+        items = [item(accepted), item("D-1", "done"), item("D-2", applies=["/work"]), item("D-3")]
+        self.assertEqual(words_audit.unscoped(items), ["UNSCOPED  D-3 (decision) has no path"])
+
     def test_a_transcript_without_a_folder_has_none(self):
         path = self.folder / "none.jsonl"
         path.write_text('{"type":"summary"}\n')

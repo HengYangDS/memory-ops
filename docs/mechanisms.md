@@ -33,15 +33,16 @@ There is no merged store and no sync between them.
 
 - Product and guide: `~/projects/symphron`. Ledger: `~/.config/symphron/records/`, in the nightly kopia sources since
   2026-12-23, with one restore checked that day. Hooks run in Claude Code, Codex and Hermes.
-- Coverage: two records, one scoped to `~/projects/ethos` and one that names a few conversations. Inside a scope no
-  message was missed; most messages are typed outside every record, which is the gap to close.
-- Decided: one record scoped to the home directory, with each item naming the projects it applies to, and full
-  delivery only at session start, resume and after compaction. The scope widens once symphron delivers that way and the
-  items carry their paths.
-- Audit: `intent/words_audit.py` compares the conversations with the ledger through symphron's own extractor. It reads
-  Claude Code only; no delivery to or stored message from Codex or Hermes has been seen yet.
-- Before widening: a plugin once started thousands of sessions a week in `~/.claude/double-shot-latte`. Their prompts
-  are not taken for the owner's words, but they would be stored.
+- Coverage: one record, `ethos-product`, is scoped to the home directory since 2026-12-23, so a new project needs no
+  entry. Each item names the projects it applies to; one without a path reaches every conversation. The older
+  `supply-chain` record names a few finished conversations and waits for its items to be reviewed and moved.
+- Delivery (symphron 0.8.0): the whole record at a session's first prompt, on resume, clear and fork, and after
+  compaction; between them only what changed. Unfiled messages are quoted only to the conversation they were typed in.
+- Audit: `intent/words_audit.py`, called by the daily audit task, compares the conversations with the ledger through
+  symphron's own extractor and names a new item that has no path. It reads Claude Code only; no delivery to or stored
+  message from Codex or Hermes has been seen yet.
+- Not covered: conversations last active more than three days before the change. Their words are in the session files
+  only, so deleting such a conversation in the desktop app would lose them.
 
 ## Hindsight
 
@@ -133,8 +134,8 @@ There is no merged store and no sync between them.
 
 ## Open items
 
-- symphron: narrow the delivery, give every item its paths, ask the owner whether sensitive projects are kept apart,
-  then widen the scope and call `intent/words_audit.py` from the daily audit.
+- symphron: review the `supply-chain` items with the owner and move those still in force; read in the older
+  conversations; see one delivery to Codex and one to Hermes.
 - Hindsight: the committee advises stopping its model work and keeping its saving and search. The owner has not
   decided. Removal is considered only after 14 days with no message missed and a ledger restore that worked.
 - Claude Code: archive, never delete, the stores of projects that are gone. Their files quote the owner's words, some
