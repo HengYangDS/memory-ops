@@ -35,7 +35,7 @@ There is no merged store and no sync between them.
   2026-12-23, with one restore checked that day. Hooks run in Claude Code, Codex and Hermes.
 - Coverage: one record, `ethos-product`, is scoped to the home directory since 2026-12-23, so a new project needs no
   entry. Each item names the projects it applies to; one without a path reaches every conversation. The older
-  `supply-chain` record names a few finished conversations; its items were closed or moved that day.
+  `supply-chain` record names a few finished conversations; its items were closed or moved that day and it has ended.
 - Delivery (since symphron 0.8.0): the whole record at a session's first prompt, on resume, clear and fork, and after
   compaction; between them only what changed. Unfiled messages are quoted only to the conversation they were typed in.
 - Codex and Hermes: a live turn in each received the record and was stored on 2026-12-23. Hermes needs symphron 0.9.0:
@@ -49,9 +49,8 @@ There is no merged store and no sync between them.
   `~/.config/symphron/config.toml` (symphron 0.10.0): one on WeChat and one on WeCom, both with the owner alone. Their 50
   older messages were read in on 2026-12-23. The agent there is shown only the items that apply everywhere. The audit
   names a private chat that no record serves.
-- A turn that ends in an API error or an interrupt is stored at once in Claude Code since symphron 0.10.0. In Codex and
-  Hermes it is stored at the next turn until the owner trusts the new hook. A single `claude -p` run that fails is not
-  stored; the audit reports it.
+- A turn that ends in an API error or an interrupt is stored at once since symphron 0.10.0; an interrupted turn was
+  tested in all three clients. A single `claude -p` run that fails is not stored; the audit reports it.
 - Before the ledger covered everything: the owner's older words were exported on 2026-12-23 to
   `~/projects/handoffs/2026-12-23-owner-words-older/`, which the nightly backup covers. The export holds the owner's
   side only; the agents' answers are in the session files alone.
@@ -146,8 +145,6 @@ There is no merged store and no sync between them.
 
 ## Open items
 
-- symphron: the owner trusts the new hooks in Codex (`Interrupt`) and Hermes (`on_session_end`); see one delivery in the
-  WeChat chat.
 - Codex: see one delivery in the desktop app; the live turn was `codex exec`.
 - Hindsight: the committee advises stopping its model work and keeping its saving and search. The owner has not
   decided. Removal is considered only after 14 days with no message missed and a ledger restore that worked.
