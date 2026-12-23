@@ -163,6 +163,17 @@ class WordsAudit(unittest.TestCase):
             [(a, s, f(), r()) for a, s, f, r in found], [("hermes", "new", "/work/in", "new")]
         )
 
+    def test_a_private_chat_no_record_serves_is_named_without_its_id(self):
+        chats = [("weixin:me", 42, True), ("wecom:me", 8, False), ("telegram:secret", 3, True)]
+        declared = [{"chats": ["weixin:me", "wecom:me"]}, {"chats": []}]
+        self.assertEqual(
+            words_audit.unserved(chats, declared),
+            [
+                "UNSERVED  a private Hermes chat on wecom: 8 messages typed",
+                "UNSERVED  a private Hermes chat on telegram: 3 messages typed",
+            ],
+        )
+
     def test_only_a_new_item_in_force_without_a_path_is_named(self):
         def item(name, state="active", applies=None):
             return {"id": name, "level": "decision", "state": state, "applies": applies}

@@ -45,8 +45,13 @@ There is no merged store and no sync between them.
 - Audit: `intent/words_audit.py`, called by the daily audit task, compares the conversations of the three agents with the
   ledger through symphron's own extractors, names a conversation that was never served, and names a new item that has
   no path.
-- Not covered until symphron 0.10.0: Hermes chats on WeChat and WeCom, which have no folder, and a Claude Code turn that
-  ends in an API error or an interrupt when nobody uses the conversation again. The audit reports the second kind.
+- Private Hermes chats have no folder, so the record names them one by one in `chats` of
+  `~/.config/symphron/config.toml` (symphron 0.10.0): one on WeChat and one on WeCom, both with the owner alone. Their 50
+  older messages were read in on 2026-12-23. The agent there is shown only the items that apply everywhere. The audit
+  names a private chat that no record serves.
+- A turn that ends in an API error or an interrupt is stored at once in Claude Code since symphron 0.10.0. In Codex and
+  Hermes it is stored at the next turn until the owner trusts the new hook. A single `claude -p` run that fails is not
+  stored; the audit reports it.
 - Before the ledger covered everything: the owner's older words were exported on 2026-12-23 to
   `~/projects/handoffs/2026-12-23-owner-words-older/`, which the nightly backup covers. The export holds the owner's
   side only; the agents' answers are in the session files alone.
@@ -141,7 +146,8 @@ There is no merged store and no sync between them.
 
 ## Open items
 
-- symphron 0.10.0: declare WeChat and WeCom in its configuration, then check that their older messages were read in.
+- symphron: the owner trusts the new hooks in Codex (`Interrupt`) and Hermes (`on_session_end`); see one delivery in the
+  WeChat chat.
 - Codex: see one delivery in the desktop app; the live turn was `codex exec`.
 - Hindsight: the committee advises stopping its model work and keeping its saving and search. The owner has not
   decided. Removal is considered only after 14 days with no message missed and a ledger restore that worked.

@@ -10,13 +10,15 @@ user's counts. A Codex sub-agent's log is left out: its messages are the parent 
 A conversation in scope with a prompt since COVERED_SINCE must also have had a delivery.
 
 It also names each item in force that carries no path and is not in EVERY_PROJECT: such an item is
-sent to every conversation, which its writer may not have meant.
+sent to every conversation, which its writer may not have meant. And it names each private Hermes
+chat that no record serves, by its source and never by its id.
 
 Prints counts, item ids, session id prefixes and folders, never a message. Exit 0 when nothing is
 found, 2 when a message in a record's scope is not stored, a conversation in scope had no delivery
-or cannot be read, an item has no path, or no typed message is found at all: then the audit itself
-no longer sees them. Messages typed outside every scope, or in a conversation without a folder, are
-counted, not flagged: the owner decides what a record covers.
+or cannot be read, a private chat is not served, an item has no path, or no typed message is found
+at all: then the audit itself no longer sees them. Messages typed outside every scope, or in any
+other conversation without a folder, are counted, not flagged: the owner decides what a record
+covers.
 
 Run it with symphron's own interpreter, since the extractor is a package function:
     "$(dirname "$(readlink -f ~/.local/bin/symphron)")/python" -I words_audit.py [days=3]
@@ -94,6 +96,16 @@ def unscoped(items: list[dict]) -> list[str]:
         f"UNSCOPED  {item['id']} ({item['level']}) has no path"
         for item in items
         if item["state"] == "active" and not item["applies"] and item["id"] not in EVERY_PROJECT
+    ]
+
+
+def unserved(chats: list[tuple[str, int, bool]], declared: list[dict]) -> list[str]:
+    """The private Hermes chats whose messages stay out of every record."""
+    named = {chat for record in declared for chat in record["chats"]}
+    return [
+        f"UNSERVED  a private Hermes chat on {chat.split(':')[0]}: {count} messages typed"
+        for chat, count, has_person in chats
+        if chat not in named or not has_person
     ]
 
 
@@ -175,6 +187,7 @@ def audit(conversations, serves, stored: Counter, delivered: set, since: str, un
 
 def main() -> int:
     from symphron.extraction import extract_claude_code, extract_codex, read_hermes
+    from symphron.extraction.extract_hermes import hermes_chat, hermes_chats
     from symphron.record.config import records, serving
     from symphron.record.record import committed_entries
 
@@ -207,18 +220,28 @@ def main() -> int:
         return read
 
     home = Path.home()
+    store = home / ".hermes/state.db"
+
+    def serves(session: str, cwd: str | None) -> bool:
+        if cwd:
+            return bool(serving(declared, session, cwd, dt.date.today()))
+        chat = hermes_chat(store, session) if store.exists() else None
+        return any(chat in record["chats"] for record in declared)
+
     problems, inside, outside, read = audit(
         chain(
             claude_code(home, recent, rows(extract_claude_code)),
             codex(home, covered, rows(extract_codex)),
             hermes(home, covered, rows(read_hermes)),
         ),
-        lambda session, cwd: bool(cwd) and serving(declared, session, cwd, dt.date.today()),
+        serves,
         stored,
         delivered,
         since.isoformat(),
         until.isoformat(),
     )
+    if store.exists():
+        problems += unserved(hermes_chats(store), declared)
     for record in declared:
         if record["scope"]:  # one that names conversations only reaches no other
             problems += unscoped(items_of(record["name"]))
