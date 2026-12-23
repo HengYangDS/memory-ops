@@ -99,13 +99,20 @@ def unscoped(items: list[dict]) -> list[str]:
     ]
 
 
-def unserved(chats: list[tuple[str, int, bool]], declared: list[dict]) -> list[str]:
-    """The private Hermes chats whose messages stay out of every record."""
-    named = {chat for record in declared for chat in record["chats"]}
+def unserved(chats: list[tuple[str, int, bool]], records: list[dict]) -> list[str]:
+    """The private Hermes chats whose messages stay out of every record in force."""
+    named = {chat for record in records for chat in record["chats"]}
+
+    def line(chat: str, why: str) -> str:
+        return f"UNSERVED  a private Hermes chat on {chat.split(':')[0]}: {why}"
+
     return [
-        f"UNSERVED  a private Hermes chat on {chat.split(':')[0]}: {count} messages typed"
+        line(chat, f"{count} messages typed, in no record")
         for chat, count, has_person in chats
         if chat not in named or not has_person
+    ] + [
+        line(chat, "a record names it, but it is not found in Hermes's store")
+        for chat in sorted(named - {chat for chat, *_ in chats})
     ]
 
 
@@ -195,7 +202,13 @@ def main() -> int:
     days = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     since = now - dt.timedelta(days=days)
     until = now - dt.timedelta(hours=GRACE_HOURS)
-    declared = records(Path.home() / ".config/symphron", dt.date.today())
+    today = dt.date.today()
+    try:
+        declared = records(Path.home() / ".config/symphron", today)
+    except Exception as error:  # its text may hold the id of a chat
+        print(f"UNREAD  symphron's configuration: {type(error).__name__}")
+        return 2
+    in_force = [record for record in declared if record["until"] >= today]
     stored = Counter(
         key(entry)
         for record in declared
@@ -223,10 +236,10 @@ def main() -> int:
     store = home / ".hermes/state.db"
 
     def serves(session: str, cwd: str | None) -> bool:
-        if cwd:
-            return bool(serving(declared, session, cwd, dt.date.today()))
-        chat = hermes_chat(store, session) if store.exists() else None
-        return any(chat in record["chats"] for record in declared)
+        if serving(declared, session, cwd, today):
+            return True
+        chat = None if cwd or not store.exists() else hermes_chat(store, session)
+        return any(chat in record["chats"] for record in in_force)
 
     problems, inside, outside, read = audit(
         chain(
@@ -240,8 +253,10 @@ def main() -> int:
         since.isoformat(),
         until.isoformat(),
     )
-    if store.exists():
-        problems += unserved(hermes_chats(store), declared)
+    try:
+        problems += unserved(hermes_chats(store) if store.exists() else [], in_force)
+    except Exception as error:  # what was found so far is still reported
+        problems.append(f"UNREAD  the private Hermes chats: {type(error).__name__}")
     for record in declared:
         if record["scope"]:  # one that names conversations only reaches no other
             problems += unscoped(items_of(record["name"]))

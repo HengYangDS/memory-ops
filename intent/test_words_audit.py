@@ -165,12 +165,14 @@ class WordsAudit(unittest.TestCase):
 
     def test_a_private_chat_no_record_serves_is_named_without_its_id(self):
         chats = [("weixin:me", 42, True), ("wecom:me", 8, False), ("telegram:secret", 3, True)]
-        declared = [{"chats": ["weixin:me", "wecom:me"]}, {"chats": []}]
+        records = [{"chats": ["weixin:me", "wecom:me", "signal:gone"]}, {"chats": []}]
         self.assertEqual(
-            words_audit.unserved(chats, declared),
+            words_audit.unserved(chats, records),
             [
-                "UNSERVED  a private Hermes chat on wecom: 8 messages typed",
-                "UNSERVED  a private Hermes chat on telegram: 3 messages typed",
+                "UNSERVED  a private Hermes chat on wecom: 8 messages typed, in no record",
+                "UNSERVED  a private Hermes chat on telegram: 3 messages typed, in no record",
+                "UNSERVED  a private Hermes chat on signal: "
+                "a record names it, but it is not found in Hermes's store",
             ],
         )
 
