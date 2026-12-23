@@ -1,18 +1,22 @@
-"""Daily read-only audit: did every message the owner typed in Claude Code reach the ledger?
+"""Daily read-only audit: did what the owner typed reach the ledger, and did the ledger reach the agent?
 
-It reads the conversations written in the last DAYS days with symphron's own extractor and looks up
-each typed message and control answer older than GRACE_HOURS in symphron's ledgers. Younger ones may
-still wait for their turn to end. The grace also covers what the product does not report itself: a
-conversation whose first read failed and that never had another turn.
+It reads the Claude Code, Codex and Hermes conversations written in the last DAYS days with
+symphron's own extractors and looks up each typed message and control answer older than GRACE_HOURS
+in symphron's ledgers. Younger ones may still wait for their turn to end. The grace also covers what
+the product does not report itself: a conversation whose first read failed and that never had
+another turn. Codex and Hermes do not say who wrote a message, so there every message sent as the
+user's counts.
+
+A conversation in scope with a prompt since COVERED_SINCE must also have had a delivery.
 
 It also names each item in force that carries no path and is not in EVERY_PROJECT: such an item is
 sent to every conversation, which its writer may not have meant.
 
 Prints counts, item ids, session id prefixes and folders, never a message. Exit 0 when nothing is
-found, 2 when a message in a record's scope is not stored, a conversation cannot be read, an item
-has no path, or no typed message is found at all: then the audit itself no longer sees them.
-Messages typed outside every scope are counted, not flagged: the owner decides what a record covers.
-Codex and Hermes are not read yet.
+found, 2 when a message in a record's scope is not stored, a conversation in scope had no delivery or
+cannot be read, an item has no path, or no typed message is found at all: then the audit itself no
+longer sees them. Messages typed outside every scope, or in a conversation without a folder, are
+counted, not flagged: the owner decides what a record covers.
 
 Run it with symphron's own interpreter, since the extractor is a package function:
     "$(dirname "$(readlink -f ~/.local/bin/symphron)")/python" -I words_audit.py [days=3]
@@ -23,13 +27,18 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from collections import Counter
+from itertools import chain
 from pathlib import Path
 
 GRACE_HOURS = 24
 OWN = ("own", "control")
+# From here on every agent is covered. Older Codex and Hermes messages were read in by hand.
+COVERED_SINCE = "2026-12-24T00:00:00"
+LARGEST = 10**9  # bytes; reading a larger log would take the time the whole audit has
 # Read one by one on 2026-12-23 and meant for every project; check a new one before adding it.
 EVERY_PROJECT = frozenset({"C-2", "C-19", "R-15", "R-54"})
 # `question` is left out: the ledger stores it with secrets redacted, so it need not match.
@@ -40,9 +49,24 @@ def key(fields: dict) -> tuple:
     return tuple(fields.get(name) for name in KEYS)
 
 
+class TooLarge(Exception):
+    """A log that is not read, so that it is reported instead of stopping the audit."""
+
+
 def typed(messages: list[dict], since: str, until: str) -> list[dict]:
-    """The owner's own messages and control answers from the window."""
-    return [m for m in messages if m["source"] in OWN and since <= m["timestamp"] < until]
+    """The owner's messages and control answers from the window, as far as the client states it."""
+    return [
+        m
+        for m in messages
+        if since <= m["timestamp"] < until
+        and (m["source"] in OWN or (m["source"] == "pending" and m["agent"] != "claude-code"))
+    ]
+
+
+def prompted(message: dict) -> bool:
+    """Whether the message was a prompt after COVERED_SINCE; Codex goes on with a goal by itself."""
+    goal = "goal" in (message.get("evidence") or "").split(";")[0]
+    return message["timestamp"] >= COVERED_SINCE and message["source"] != "control" and not goal
 
 
 def first_cwd(transcript: Path) -> str | None:
@@ -51,7 +75,8 @@ def first_cwd(transcript: Path) -> str | None:
         for line in lines:
             if '"cwd"' in line:
                 try:
-                    return json.loads(line).get("cwd")
+                    row = json.loads(line)
+                    return row.get("cwd") or (row.get("payload") or {}).get("cwd")
                 except ValueError:
                     continue
     return None
@@ -72,30 +97,65 @@ def items_of(record: str) -> list[dict]:
     return json.loads(run.stdout)["items"]
 
 
-def audit(transcripts, extract, serves, stored: set, since: str, until: str):
+def claude_code(home: Path, since: float, extract):
+    for path in sorted((home / ".claude/projects").glob("*/*.jsonl")):
+        if path.stat().st_mtime >= since:
+            yield "claude-code", path.stem, lambda p=path: first_cwd(p), lambda p=path: extract(p)
+
+
+def codex(home: Path, since: float, extract):
+    def read(path: Path):
+        if path.stat().st_size > LARGEST:
+            raise TooLarge
+        return extract(path)
+
+    for folder in ("sessions", "archived_sessions"):
+        for path in sorted((home / ".codex" / folder).rglob("rollout-*.jsonl")):
+            if path.stat().st_mtime >= since:
+                name = path.stem[-36:]
+                yield "codex", name, lambda p=path: first_cwd(p), lambda p=path: read(p)
+
+
+def hermes(home: Path, since: float, extract):
+    store = home / ".hermes/state.db"
+    if not store.exists():
+        return
+    recent = "select session_id from messages where role = 'user' and timestamp >= ?"
+    with sqlite3.connect(f"file:{store}?mode=ro", uri=True) as open_store:
+        found = open_store.execute(
+            f"select id, cwd from sessions where id in ({recent}) order by started_at", (since,)
+        ).fetchall()
+    for name, cwd in found:
+        yield "hermes", name, lambda c=cwd: c, lambda n=name: extract(store, n)
+
+
+def audit(conversations, serves, stored: set, delivered: set, since: str, until: str):
     """(problem lines, typed messages in scope, typed outside by folder, conversations read)."""
     problems, inside, outside, read = [], 0, Counter(), 0
-    for transcript in transcripts:
+    for agent, session, folder, messages_of in conversations:
+        name = f"{agent} {session.removeprefix('local-')[:8]}"
         try:
-            messages = typed(extract(transcript), since, until)
+            messages = typed(messages_of(), since, until)
         except Exception as error:  # any refusal means unread, never zero messages
-            problems.append(f"UNREAD  {transcript.stem[:8]}: {type(error).__name__}")
+            problems.append(f"UNREAD  {name}: {type(error).__name__}")
             continue
         read += 1
         if not messages:
             continue
-        cwd = first_cwd(transcript)
-        if not serves(transcript.stem, cwd):
-            outside[cwd or "?"] += len(messages)
+        cwd = folder()
+        if not serves(session, cwd):
+            outside[cwd or f"{agent} without a folder"] += len(messages)
             continue
         inside += len(messages)
         if missed := sum(key(m) not in stored for m in messages):
-            problems.append(f"MISSED  {transcript.stem[:8]} in {cwd}: {missed} of {len(messages)}")
+            problems.append(f"MISSED  {name} in {cwd}: {missed} of {len(messages)}")
+        if session not in delivered and any(map(prompted, messages)):
+            problems.append(f"UNDELIVERED  {name} in {cwd}: no projection was ever sent to it")
     return problems, inside, outside, read
 
 
 def main() -> int:
-    from symphron.extraction import extract_claude_code
+    from symphron.extraction import extract_claude_code, extract_codex, read_hermes
     from symphron.record.config import records, serving
     from symphron.record.record import committed_entries
 
@@ -109,16 +169,27 @@ def main() -> int:
         for record in declared
         for _, entry in committed_entries(record["ledgers"] / "words.jsonl")[0]
     }
-    transcripts = sorted(
-        path
-        for path in (Path.home() / ".claude/projects").glob("*/*.jsonl")
-        if path.stat().st_mtime >= since.timestamp()
-    )
+    delivered = {
+        json.loads(line)["session"]
+        for record in declared
+        for line in (record["ledgers"] / "deliveries.jsonl").open(encoding="utf-8")
+    }
+    recent = since.timestamp()
+    covered = max(recent, dt.datetime.fromisoformat(COVERED_SINCE + "+00:00").timestamp())
+
+    def rows(extract):
+        return lambda *where: [vars(m) for m in extract(*where).messages]
+
+    home = Path.home()
     problems, inside, outside, read = audit(
-        transcripts,
-        lambda path: [vars(m) for m in extract_claude_code(path).messages],
+        chain(
+            claude_code(home, recent, rows(extract_claude_code)),
+            codex(home, covered, rows(extract_codex)),
+            hermes(home, covered, rows(read_hermes)),
+        ),
         lambda session, cwd: bool(cwd) and serving(declared, session, cwd, dt.date.today()),
         stored,
+        delivered,
         since.isoformat(),
         until.isoformat(),
     )
@@ -134,7 +205,7 @@ def main() -> int:
     )
     for folder, count in outside.most_common(5):
         print(f"OUTSIDE  {count} in {folder}")
-    print("\n".join(problems) or "OK  every message in scope is stored, every item has its paths")
+    print("\n".join(problems) or "OK  all in scope is stored and served, every item has its paths")
     return 2 if problems else 0
 
 
