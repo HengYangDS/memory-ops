@@ -1,4 +1,4 @@
-"""Daily read-only audit: did what the owner typed reach the ledger, and did the ledger reach the agent?
+"""Daily read-only audit: did the owner's words reach the ledger, and did it reach each agent?
 
 It reads the Claude Code, Codex and Hermes conversations written in the last DAYS days with
 symphron's own extractors and looks up each typed message and control answer older than GRACE_HOURS
@@ -13,9 +13,9 @@ It also names each item in force that carries no path and is not in EVERY_PROJEC
 sent to every conversation, which its writer may not have meant.
 
 Prints counts, item ids, session id prefixes and folders, never a message. Exit 0 when nothing is
-found, 2 when a message in a record's scope is not stored, a conversation in scope had no delivery or
-cannot be read, an item has no path, or no typed message is found at all: then the audit itself no
-longer sees them. Messages typed outside every scope, or in a conversation without a folder, are
+found, 2 when a message in a record's scope is not stored, a conversation in scope had no delivery
+or cannot be read, an item has no path, or no typed message is found at all: then the audit itself
+no longer sees them. Messages typed outside every scope, or in a conversation without a folder, are
 counted, not flagged: the owner decides what a record covers.
 
 Run it with symphron's own interpreter, since the extractor is a package function:
