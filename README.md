@@ -16,7 +16,7 @@ longer live beside the notes, rules and skills. `queue-ticket.py` stays in
 ## Memory mechanisms on this host
 
 [docs/mechanisms.md](docs/mechanisms.md) lists every memory mechanism this repository accounts for:
-Hindsight, Claude Code auto memory, Codex memory and Hermes memory, with their
+symphron, Hindsight, Claude Code auto memory, Codex memory and Hermes memory, with their
 stores, activation and open items.
 
 ## Layout
@@ -25,6 +25,7 @@ stores, activation and open items.
   once a minute by launchd `io.local.hindsight-night`), its configuration
   (`hindsight-night.toml`), the date, duplicate and usage audits, and their
   unit tests.
+- `intent/`: the daily audit that every message the owner typed in Claude Code reached the symphron ledger.
 - `docs/mechanisms.md`: the inventory of every memory mechanism on this host.
 - `openspec/`: accepted Change intent and its task progress, under ETHOS.
 - `.config/mise/`: the ETHOS pin that `hindsight-night.py` resolves through
@@ -38,7 +39,7 @@ stores, activation and open items.
   `hindsight/hindsight-night.toml`.
 
 An edit here is live at once. `mise run check` runs the formatting check over
-Markdown and every unit suite under `hindsight/`.
+Markdown and every unit suite under `hindsight/` and `intent/`.
 
 ## License
 

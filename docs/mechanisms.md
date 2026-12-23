@@ -14,6 +14,35 @@ and accepted. Rules files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), Skills, and
 code indexes such as the `codebase-memory` MCP server are not memory mechanisms
 and stay outside this repository.
 
+## One home for each kind
+
+Settled by the committee of 2026-12-23 and accepted by the owner that day.
+
+| Kind                                                     | Home                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------- |
+| The owner's words, readings and what became of a message | symphron ledger                                         |
+| A standing instruction in force                          | the rules file; its ledger item closes in the same turn |
+| Unfinished work                                          | the repository's own task list                          |
+| A current value                                          | the configuration or system itself                      |
+| What happened                                            | session files; Hindsight is a searchable copy           |
+| A lesson not yet in a test, rule or Skill                | each agent's own memory                                 |
+
+There is no merged store and no sync between them.
+
+## symphron: the owner's words
+
+- Product and guide: `~/projects/symphron`. Ledger: `~/.config/symphron/records/`, in the nightly kopia sources since
+  2026-12-23, with one restore checked that day. Hooks run in Claude Code, Codex and Hermes.
+- Coverage: two records, one scoped to `~/projects/ethos` and one that names a few conversations. Inside a scope no
+  message was missed; most messages are typed outside every record, which is the gap to close.
+- Decided: one record scoped to the home directory, with each item naming the projects it applies to, and full
+  delivery only at session start, resume and after compaction. The scope widens once symphron delivers that way and the
+  items carry their paths.
+- Audit: `intent/words_audit.py` compares the conversations with the ledger through symphron's own extractor. It reads
+  Claude Code only; no delivery to or stored message from Codex or Hermes has been seen yet.
+- Before widening: a plugin once started thousands of sessions a week in `~/.claude/double-shot-latte`. Their prompts
+  are not taken for the owner's words, but they would be stored.
+
 ## Hindsight
 
 - API: launchd `io.vectorize.hindsight.api` and
@@ -24,17 +53,13 @@ and stay outside this repository.
   after that path caused a restart loop on a missing `hs_turn_time` module
   (backup at
   `~/.hindsight/profiles/io.vectorize.hindsight.api.plist.pre-pythonpath-20261222`).
-- Runtime and carried patch: `hindsight-api` 1.4.0 runs from 2026-12-23
-  12:21 CST (pid 51457, after the 10:13 toolchain upgrade replaced the
-  package). D-42's local consolidation bound was re-applied to 1.4.0:
-  stock `consolidator.py` sha256
-  `cbd86fb4c4d61f4fd789e3bbb9e01670d270e26684d6ff5330441dcb0780c825`,
-  bounded installed sha256
-  `284d546b23bac1284ad33c36f4f76c1b5632d0a0176bcc0e127651692ac2abf8`;
-  handoff and rollback copies are in
-  `~/projects/handoffs/2026-12-22-hindsight-133/`. The daily audit step 5b
-  compares the installed file with
-  `~/projects/handoffs/2026-12-22-hindsight-133/consolidator.py.1.4.0-bounded-installed`.
+- Runtime and carried patch: `hindsight-api` 1.4.1 since 2026-12-23 18:14 CST. It replaced 1.4.0, whose hourly
+  maintenance failed on `session_retention_days` (upstream #7781). D-42's local bound on consolidation output is
+  carried on it: installed `consolidator.py` sha256
+  `284d546b23bac1284ad33c36f4f76c1b5632d0a0176bcc0e127651692ac2abf8`, stock
+  `cbd86fb4c4d61f4fd789e3bbb9e01670d270e26684d6ff5330441dcb0780c825`. An upgrade overwrites it; the record, the patch
+  script and the rollback copies are in `~/projects/handoffs/2026-12-22-hindsight-133/`, and the daily audit's step 5b
+  compares the hashes.
 - Coding-agent client: `~/.hindsight/coding-agent.json`, one bank per git
   project (`coding-agent::{gitProject}`), opt-in per repository, session
   retain on stop, pages via the API's sweep. `autoInject` is `none` since
@@ -79,16 +104,16 @@ and stay outside this repository.
 
 ## Codex memory
 
-- `~/.codex/memories/`: 328 files, 973 KB; `MEMORY.md` (229 KB, 1,624 lines),
+- `~/.codex/memories/`: 328 files, 973 KB; `MEMORY.md` (186 KB),
   `memory_summary.md` (13 KB), `raw_memories.md` (23 KB, updated 2026-12-23);
   the directory has its own Git baseline (`c4e9799`).
   `~/.codex/memories_v2/memory_summary.md` (268 B) is an empty v1 stub.
 - Enabled in `~/.codex/config.toml` (`[memories]` `generate_memories = true`,
   `use_memories = true`). Curation uses the `codex-memory-curator` Skill.
-- The 2026-12-23 curator inventory/risk scan found repo-specific, temporary,
-  absolute-language and sensitive-category mentions; most were generated
-  `.git`/`.tmp` noise, and no duplicate long lines were found in `MEMORY.md`.
-  Content curation remains open.
+- Reviewed and cleaned on 2026-12-23: 5 groups and 60 entries deleted, 31 rewritten, mostly claims about tools,
+  paths and settings that no longer exist. `MEMORY.md` went from 229 KB to 186 KB. Record, exact edit and rollback:
+  `~/projects/handoffs/2026-12-23-codex-memory-cleanup/`. Whether Codex's next background consolidation keeps it is
+  not yet known.
 - Session logs: 1,466 JSONL files, 20.1 GB; `archived_sessions` 6,165 files,
   11.7 GB.
 
@@ -108,9 +133,11 @@ and stay outside this repository.
 
 ## Open items
 
-- Add read-only audits for Claude Code, Codex and Hermes memory stores to this
-  repository, including duplicate/stale/oversized checks and retention/backup.
-- Review oversized Claude memory files and stale-content claims; do not
-  delete memory content without an approved plan and backup.
-- Review the OMH pending cards and decide backup/retention for the large
-  session-log stores.
+- symphron: narrow the delivery, give every item its paths, ask the owner whether sensitive projects are kept apart,
+  then widen the scope and call `intent/words_audit.py` from the daily audit.
+- Hindsight: the committee advises stopping its model work and keeping its saving and search. The owner has not
+  decided. Removal is considered only after 14 days with no message missed and a ledger restore that worked.
+- Claude Code: archive, never delete, the stores of projects that are gone. Their files quote the owner's words, some
+  of which were found nowhere else, so the typed messages are exported first.
+- Codex: check the cleanup after the next consolidation.
+- Hermes: 10 cards wait in the OMH review queue.
