@@ -35,14 +35,21 @@ There is no merged store and no sync between them.
   2026-12-23, with one restore checked that day. Hooks run in Claude Code, Codex and Hermes.
 - Coverage: one record, `ethos-product`, is scoped to the home directory since 2026-12-23, so a new project needs no
   entry. Each item names the projects it applies to; one without a path reaches every conversation. The older
-  `supply-chain` record names a few finished conversations and waits for its items to be reviewed and moved.
-- Delivery (symphron 0.8.0): the whole record at a session's first prompt, on resume, clear and fork, and after
+  `supply-chain` record names a few finished conversations; its items were closed or moved that day.
+- Delivery (since symphron 0.8.0): the whole record at a session's first prompt, on resume, clear and fork, and after
   compaction; between them only what changed. Unfiled messages are quoted only to the conversation they were typed in.
-- Audit: `intent/words_audit.py`, called by the daily audit task, compares the conversations with the ledger through
-  symphron's own extractor and names a new item that has no path. It reads Claude Code only; no delivery to or stored
-  message from Codex or Hermes has been seen yet.
-- Not covered: conversations last active more than three days before the change. Their words are in the session files
-  only, so deleting such a conversation in the desktop app would lose them.
+- Codex and Hermes: a live turn in each received the record and was stored on 2026-12-23. Hermes needs symphron 0.9.0:
+  its turns run in the gateway process, and older versions took that process's folder for the conversation's. Neither
+  client states who wrote a message, so symphron stores theirs as origin unproved: kept, but never taken as the
+  owner's confirmation.
+- Audit: `intent/words_audit.py`, called by the daily audit task, compares the conversations of the three agents with the
+  ledger through symphron's own extractors, names a conversation that was never served, and names a new item that has
+  no path.
+- Not covered until symphron 0.10.0: Hermes chats on WeChat and WeCom, which have no folder, and a Claude Code turn that
+  ends in an API error or an interrupt when nobody uses the conversation again. The audit reports the second kind.
+- Before the ledger covered everything: the owner's older words were exported on 2026-12-23 to
+  `~/projects/handoffs/2026-12-23-owner-words-older/`, which the nightly backup covers. The export holds the owner's
+  side only; the agents' answers are in the session files alone.
 
 ## Hindsight
 
@@ -134,8 +141,8 @@ There is no merged store and no sync between them.
 
 ## Open items
 
-- symphron: review the `supply-chain` items with the owner and move those still in force; read in the older
-  conversations; see one delivery to Codex and one to Hermes.
+- symphron 0.10.0: declare WeChat and WeCom in its configuration, then check that their older messages were read in.
+- Codex: see one delivery in the desktop app; the live turn was `codex exec`.
 - Hindsight: the committee advises stopping its model work and keeping its saving and search. The owner has not
   decided. Removal is considered only after 14 days with no message missed and a ledger restore that worked.
 - Claude Code: archive, never delete, the stores of projects that are gone. Their files quote the owner's words, some

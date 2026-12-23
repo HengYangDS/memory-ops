@@ -25,7 +25,8 @@ stores, activation and open items.
   once a minute by launchd `io.local.hindsight-night`), its configuration
   (`hindsight-night.toml`), the date, duplicate and usage audits, and their
   unit tests.
-- `intent/`: the daily audit that every message the owner typed in Claude Code reached the symphron ledger.
+- `intent/`: the daily audit that what the owner typed in Claude Code, Codex and Hermes reached the symphron ledger, and
+  that the ledger reached each conversation.
 - `docs/mechanisms.md`: the inventory of every memory mechanism on this host.
 - `openspec/`: accepted Change intent and its task progress, under ETHOS.
 - `.config/mise/`: the ETHOS pin that `hindsight-night.py` resolves through
