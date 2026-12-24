@@ -182,7 +182,7 @@ There is no merged store and no sync between them.
 
 - `~/.codex/memories/`: 328 files, 973 KB; `MEMORY.md` (186 KB),
   `memory_summary.md` (13 KB), `raw_memories.md` (23 KB, updated 2026-12-23);
-  the directory has its own Git baseline (`c4e9799`).
+  the directory has its own Git baseline (`4de5c9f`; step 7 correction commit `74c1aea`).
   `~/.codex/memories_v2/memory_summary.md` (268 B) is an empty v1 stub.
 - Enabled in `~/.codex/config.toml` (`[memories]` `generate_memories = true`,
   `use_memories = true`). Curation uses the `codex-memory-curator` Skill.
@@ -190,12 +190,18 @@ There is no merged store and no sync between them.
   paths and settings that no longer exist. `MEMORY.md` went from 229 KB to 186 KB. Record, exact edit and rollback:
   `~/projects/handoffs/2026-12-23-codex-memory-cleanup/`. Whether Codex's next background consolidation keeps it is
   not yet known.
+- Ad hoc notes corrected on 2026-12-24 (T-42, committee plan step 7): 49 of the 134 notes in
+  `~/.codex/memories/extensions/ad_hoc/notes/` got one correction line under the title naming what the
+  2026-12-23 cleanup retired (gone repositories, commands, paths and profile projections; renamed
+  projects; removed AIGW and ETHOS subcommands; the `yheng-agent-ethos` account). Every body is
+  unchanged and no note was deleted. Record and preimage copy:
+  `~/projects/handoffs/2026-12-24-codex-adhoc-corrections/`; store Git commit `74c1aea`.
 - Session logs: 1,466 JSONL files, 20.1 GB; `archived_sessions` 6,165 files,
   11.7 GB.
 
 ## Hermes memory
 
-- `~/.hermes/memories/MEMORY.md` (3.2 KB) and `USER.md` (1.7 KB), enabled in
+- `~/.hermes/memories/MEMORY.md` (3.2 KB) and `USER.md` (340 B), enabled in
   `~/.hermes/config.yaml` (`memory.memory_enabled = true`,
   `memory_char_limit = 2200`, `user_char_limit = 1375`, `provider: omh`).
   Curation uses the `omh-memory-curation` Skill.
@@ -203,6 +209,14 @@ There is no merged store and no sync between them.
   is preferred was corrected to match MEMORY.md: the old `agent`/`workstation`
   controllers are removed. Backup:
   `~/projects/handoffs/2026-12-23-memory-cleanup-backups/USER.md.bak`.
+- On 2026-12-24 the owner confirmed the 13 `USER.md` statements (「按建议处理」) and `USER.md` was
+  reduced to the two Hermes-only ones (340 bytes): consent before changing a deployed Skill or Hermes
+  `config.yaml`, and that the owner often leaves choices to the assistant (Hermes's clarify popup
+  often times out). Of the other eleven, three already lived in the shared rules, one in the cron job
+  (`daily-health-check`, `0 9 * * *`), one was stale and dropped, four became six symphron items
+  (G-18, D-244 to D-246, C-40, C-41), and two (host configuration leaves project repositories alone; no
+  computer use on desktop apps) are confirmed but not yet in `agent-rules/rules/AGENTS.md`. Table and
+  backup: `~/projects/handoffs/2026-12-24-hermes-user-md/`.
 - OMH review queue: 10 pending cards on 2026-12-23, one marked blocked; they
   remain for review under the `omh-memory-curation` procedure.
 - Session logs: 61 files, 6.6 MB; `state.db` 492 MB.
@@ -218,3 +232,7 @@ There is no merged store and no sync between them.
   them on 2026-12-31.
 - Codex: check the cleanup after the next consolidation.
 - Hermes: 10 cards wait in the OMH review queue.
+- Shared rules: two owner-confirmed clauses (host configuration leaves project repositories alone; no
+  computer use on desktop apps) are not yet in `agent-rules/rules/AGENTS.md`. Its delivered guidance is
+  65,491 of 65,536 bytes, so about 120 bytes of existing wording must be trimmed first; reported to the
+  owner.
