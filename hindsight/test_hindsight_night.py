@@ -14,7 +14,10 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 QUEUE = {
-    "data": {"declaration": {"slots": 2}, "queue": [{"state": "holding"}, {"state": "holding"}]}
+    "data": {
+        "declaration": {"slots": 2},
+        "queue": [{"state": "holding"}, {"state": "holding"}],
+    }
 }
 
 
@@ -30,7 +33,11 @@ class Yield(unittest.TestCase):
         self.hn = load()
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.cfg = self.hn.load(str(HERE / "hindsight-night.toml"))
-        self.cfg.update(log=self.tmp / "log", state=self.tmp / "state.json")
+        self.cfg.update(
+            log=self.tmp / "log",
+            state=self.tmp / "state.json",
+            gateway_state=self.tmp / "gateway.json",
+        )
         hn = self.hn
         hn.readings = lambda: ("1", 2.0)
         self.real_rule9 = hn.rule9
@@ -97,7 +104,8 @@ class Yield(unittest.TestCase):
         self.cfg["page_sweep_wait_seconds"] = -1
         self.hn.slice_run(self.cfg, "pages")
         self.assertIn(
-            "longest ticket wait during the slice 16.0 min OVER the reopen line", self.lines()[-1]
+            "longest ticket wait during the slice 16.0 min OVER the reopen line",
+            self.lines()[-1],
         )
 
     def test_failed_read_returns_reason(self):
@@ -128,7 +136,8 @@ class Yield(unittest.TestCase):
         )
         totals["total"] = "0.00M"
         self.assertEqual(
-            [self.hn.calm(self.cfg, p, s) for p, s in (("1", 0.0), ("2", 0.0))], [True, False]
+            [self.hn.calm(self.cfg, p, s) for p, s in (("1", 0.0), ("2", 0.0))],
+            [True, False],
         )
         qt.rules_text = lambda: None
         self.assertEqual((self.hn.rule9(), self.hn.calm(self.cfg, "1", 1.0)), (None, False))
@@ -144,7 +153,11 @@ class Yield(unittest.TestCase):
         )
         got = [self.real_ethos_bin(dict(self.cfg, ticket_root=pathlib.Path(r))) for r in found]
         self.assertEqual(
-            got, [("/pin/bin/ethos", ""), (None, "/root/b pins no ethos (x) and none is on PATH")]
+            got,
+            [
+                ("/pin/bin/ethos", ""),
+                (None, "/root/b pins no ethos (x) and none is on PATH"),
+            ],
         )
         self.assertEqual(asked, [(r, self.cfg["queue_read_seconds"]) for r in found])
         self.hn.ethos_bin = self.real_ethos_bin
@@ -177,7 +190,9 @@ class Yield(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(
-            (res.returncode, pathlib.Path(res.stdout.strip()).name), (0, "ethos"), res.stderr
+            (res.returncode, pathlib.Path(res.stdout.strip()).name),
+            (0, "ethos"),
+            res.stderr,
         )
 
     def test_minute_check_without_ethos_queues_nothing_and_says_so_once_an_hour(self):
@@ -344,7 +359,10 @@ class PageSlices(unittest.TestCase):
     def run_pages(self, before=None, cancelled=5, busy=False):
         if before is not None:
             (self.tmp / "state.json").write_text(json.dumps(before))
-        self.hn.cancel = lambda c, k, settle: (cancelled, f"cancelled {cancelled}; listing 1 s")
+        self.hn.cancel = lambda c, k, settle: (
+            cancelled,
+            f"cancelled {cancelled}; listing 1 s",
+        )
         if busy:
             # A ticket waits for the whole slice; the clock moves 31 s per read, so a slice that
             # does not yield
@@ -361,7 +379,9 @@ class PageSlices(unittest.TestCase):
         self.hn.slice_run(self.cfg, "pages")
         return self.st()
 
-    def test_a_page_slice_stopped_on_time_with_refreshes_left_leaves_the_night_open(self):
+    def test_a_page_slice_stopped_on_time_with_refreshes_left_leaves_the_night_open(
+        self,
+    ):
         st = self.run_pages()
         self.assertNotEqual(st.get("pages_night"), self.night)
         self.assertEqual(st["pages_slices"], {"night": self.night, "count": 1})
@@ -474,6 +494,44 @@ class PageSlices(unittest.TestCase):
         self.assertEqual(self.st()["last_slice"], "consolidation")
 
 
+class GatewayGate(unittest.TestCase):
+    """The daily gateway job holds consolidation for the day (owner's D-240, 2026-12-24); a failed,
+    missing or stale state leaves it to the local model."""
+
+    def setUp(self):
+        Yield.setUp(self)
+        self.t = time.time()
+
+    def decide(self, **state):
+        self.cfg["gateway_state"].write_text(json.dumps(state) if state else "")
+        return self.hn.decide(self.cfg, self.hn.dt.datetime.now(), True, 5, {})
+
+    def test_an_ok_run_holds_for_the_day_then_hands_back(self):
+        self.assertIsNone(self.decide(status="ok", started=self.t - 3600, finished=self.t - 3000))
+        self.assertEqual(self.decide(status="ok", finished=self.t - 27 * 3600), "consolidation")
+
+    def test_failed_or_missing_or_unreadable_state_hands_over(self):
+        self.assertEqual(self.decide(status="failed", reason="status 401"), "consolidation")
+        self.assertEqual(self.decide(), "consolidation")
+        self.cfg["gateway_state"].write_text("not json")
+        self.assertEqual(self.decide(), "consolidation")
+
+    def test_running_holds_while_fresh_and_hands_over_when_stale(self):
+        self.assertIsNone(self.decide(status="running", started=self.t - 600))
+        self.assertEqual(self.decide(status="running", started=self.t - 181 * 60), "consolidation")
+
+    def test_while_held_pages_run_first_and_without_it_consolidation_does(self):
+        self.hn.in_window = lambda c, now: True
+        night = self.hn.night_of(self.cfg, self.hn.dt.datetime.now())
+        st = {"pages_slices": {"night": night, "count": 1}, "last_slice": "pages"}
+        self.assertEqual(
+            self.hn.decide(self.cfg, self.hn.dt.datetime.now(), True, 5, st), "consolidation"
+        )
+        self.assertEqual(self.decide(status="ok", finished=self.t - 3000), "pages")
+        st["last_slice"] = "consolidation"
+        self.assertEqual(self.decide(status="ok", finished=self.t - 3000), "pages")
+
+
 def page(pid, failed, refreshed, cap):
     def at(day):
         return f"{day}T08:30:00+00:00" if day else None
@@ -508,7 +566,10 @@ class FakeAPI:
         if path.startswith("/v1/default/banks?"):
             return {"banks": [{"bank_id": "b"}]}
         if path.endswith("/stats"):
-            return {"pending_consolidation": 0, "paused_mental_models": self.paused_count}
+            return {
+                "pending_consolidation": 0,
+                "paused_mental_models": self.paused_count,
+            }
         if "/operations?" in path:
             return {"operations": []}
         if path.endswith("/mental-models?limit=1000"):
@@ -565,7 +626,12 @@ class PausedRetry(unittest.TestCase):
                     "unexpected_error",
                 )
             ],
-            "mid": [fail("DocumentContractError: document contract output refused", "no_answer")],
+            "mid": [
+                fail(
+                    "DocumentContractError: document contract output refused",
+                    "no_answer",
+                )
+            ],
             "new": [
                 fail(
                     "Task exceeded the 300s wall-clock limit for 'refresh_mental_model'",
@@ -582,7 +648,10 @@ class PausedRetry(unittest.TestCase):
 
     def retry(self, st=None, deadline=None):
         return self.hn.retry_paused(
-            self.cfg, st or {}, self.now, self.now + 3600 if deadline is None else deadline
+            self.cfg,
+            st or {},
+            self.now,
+            self.now + 3600 if deadline is None else deadline,
         )
 
     def run_slice(self):
@@ -603,7 +672,8 @@ class PausedRetry(unittest.TestCase):
         submitted, line = self.retry()
         self.assertEqual(sorted(submitted), ["mid", "old"])
         self.assertEqual(
-            [p for p, b in self.fake.sent("POST", "/refresh")], ["old/refresh", "mid/refresh"]
+            [p for p, b in self.fake.sent("POST", "/refresh")],
+            ["old/refresh", "mid/refresh"],
         )
         self.assertIn("paused pages: 3 found; retried 2", line)
 
@@ -689,7 +759,8 @@ class PausedRetry(unittest.TestCase):
         text = "\n".join(self.lines())
         self.assertIn("paused pages: 3 found; retried 2: Old, Mid", text)
         self.assertIn(
-            "paused pages retried 2: 1 refreshed, 0 failed again, 1 not settled", self.lines()[-2]
+            "paused pages retried 2: 1 refreshed, 0 failed again, 1 not settled",
+            self.lines()[-2],
         )
         self.assertTrue(self.lines()[-1].split(" ", 2)[2].startswith("DONE pages"))
 

@@ -102,6 +102,18 @@ There is no merged store and no sync between them.
   facts in 61 minutes. It ran in a process of its own, so the service kept its settings. It is no standing change: the
   local model goes on, and about 1,000 facts arrive a day. Record, scripts and the way back:
   `~/projects/handoffs/2026-12-24-hindsight-gateway-trial/`.
+- Daily gateway consolidation, from 2026-12-24 (owner's D-240: 「日常走网关吧，本地模型作为 fallback」):
+  `hindsight/hindsight-gateway.py`, launchd `io.local.hindsight-gateway` at 00:30 daily, config
+  `hindsight/hindsight-gateway.toml` linked at `~/.config/hindsight-gateway/config.toml`, state under
+  `~/.local/state/hindsight-gateway/`. Each run consolidates every allowed bank's waiting facts on
+  `dmxapi/claude-haiku-5-5` through the Claude Code login path (reasoning low), 5 banks at once, cost cap 32 yuan at
+  Anthropic's list price, deadline 120 minutes; it stops on a 401 or 403, after three failures in a row, past the cap
+  or at the deadline, and the same two banks stay kept back. The local slice job reads its state file: an ok run holds
+  consolidation for 26 hours (the local model queues no consolidation slice, and the night's page slices go ahead
+  without waiting for one); a failed, missing or stale run hands the waiting facts back to the local model. Page
+  refresh stays on the local model. Chosen on the 12-24 trial and clearance: 1,051 requests, none failed, about 12,000
+  input and 1,000 output tokens per fact, about 13 yuan for a day's 945 facts; the blind comparison preferred it to the
+  local model 9 times, tied 8 and lost once (one judge, weak evidence).
 - What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
   new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
   21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day

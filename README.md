@@ -23,7 +23,9 @@ stores, activation and open items.
 
 - `hindsight/`: the Hindsight model-work slice job (`hindsight-night.py`, run
   once a minute by launchd `io.local.hindsight-night`), its configuration
-  (`hindsight-night.toml`), the date, duplicate and usage audits, and their
+  (`hindsight-night.toml`), the daily gateway consolidation job
+  (`hindsight-gateway.py`, launchd `io.local.hindsight-gateway`, config
+  `hindsight-gateway.toml`), the date, duplicate and usage audits, and their
   unit tests.
 - `intent/`: the daily audit that what the owner typed in Claude Code, Codex and Hermes reached the symphron ledger, and
   that the ledger reached each conversation.
@@ -38,6 +40,10 @@ stores, activation and open items.
   `hindsight/hindsight-night.py`.
 - `~/.config/hindsight-night/config.toml` points to
   `hindsight/hindsight-night.toml`.
+- `~/.local/libexec/agent/hindsight-gateway.py` points to
+  `hindsight/hindsight-gateway.py`.
+- `~/.config/hindsight-gateway/config.toml` points to
+  `hindsight/hindsight-gateway.toml`.
 
 An edit here is live at once. `mise run check` runs the formatting check over
 Markdown and every unit suite under `hindsight/` and `intent/`.

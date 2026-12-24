@@ -60,6 +60,11 @@ nothing. The night's
 first page slice does not yield, so that every night refreshes some pages; later page slices yield
 like consolidation.
 
+With the daily gateway job (owner's D-240, 2026-12-24: 「日常走网关吧，本地模型作为 fallback」), the local model is
+the fallback: while the gateway job's state says it finished ok within `gateway_hold_hours` or is running now (and
+started less than `gateway_stale_minutes` ago), no consolidation slice is queued and the night's page slices do not
+wait for one; a failed, missing or stale state hands consolidation back to the local model as before.
+
 ETHOS is the version that `ticket_root`'s mise configuration pins, found at each call by
 libexec/queue-ticket.py's
 find_ethos (the one rule for which `ethos` a queue entry runs), so a version removal that reads
@@ -103,7 +108,8 @@ IDLE_KEYS = {
 # Removed during a page slice: Hindsight's default sweep.
 PAGES_ON = "HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS"
 _spec = importlib.util.spec_from_file_location(
-    "queue_ticket", pathlib.Path.home() / ".local" / "libexec" / "agent" / "queue-ticket.py"
+    "queue_ticket",
+    pathlib.Path.home() / ".local" / "libexec" / "agent" / "queue-ticket.py",
 )
 QUEUE_TICKET = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(QUEUE_TICKET)
@@ -119,6 +125,7 @@ def load(path: str) -> dict:
         "ticket_root",
         "ticket_log",
         "ollama_server_log",
+        "gateway_state",
     ):
         cfg[key] = pathlib.Path(cfg[key]).expanduser()
     cfg["path"] = str(pathlib.Path(path).expanduser())
@@ -133,7 +140,9 @@ def log(cfg: dict, line: str) -> None:
 
 def readings() -> tuple[str, float | None]:
     press = subprocess.run(
-        ["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True
+        ["sysctl", "-n", "kern.memorystatus_vm_pressure_level"],
+        capture_output=True,
+        text=True,
     ).stdout.strip()
     swap_line = subprocess.run(
         ["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True
@@ -182,7 +191,7 @@ def night_of(cfg: dict, now: dt.datetime) -> str:
 def state(cfg: dict) -> dict:
     try:
         return json.loads(cfg["state"].read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
 
 
@@ -320,7 +329,8 @@ def reload_api(cfg: dict) -> bool:
     domain = label.rsplit("/", 1)[0]
     if (
         subprocess.run(
-            ["launchctl", "bootstrap", domain, str(cfg["api_plist"])], capture_output=True
+            ["launchctl", "bootstrap", domain, str(cfg["api_plist"])],
+            capture_output=True,
         ).returncode
         != 0
     ):
@@ -460,7 +470,10 @@ def paused(page: dict) -> bool:
     """Hindsight's own rule (`_MM_REFRESH_PAUSED_SQL`): a failed refresh later than the last
     success. Its automatic
     triggers skip such a page until an explicit refresh succeeds."""
-    failed, done = when(page.get("last_refresh_failed_at")), when(page.get("last_refreshed_at"))
+    failed, done = (
+        when(page.get("last_refresh_failed_at")),
+        when(page.get("last_refreshed_at")),
+    )
     return failed is not None and (done is None or failed > done)
 
 
@@ -547,7 +560,9 @@ def settle_retries(cfg: dict, submitted: dict[str, tuple[str, float]]) -> tuple[
         since = dt.datetime.fromtimestamp(at, dt.UTC)
         try:
             page = api(
-                cfg, "GET", f"/v1/default/banks/{q(bank)}/mental-models/{q(pid)}?detail=content"
+                cfg,
+                "GET",
+                f"/v1/default/banks/{q(bank)}/mental-models/{q(pid)}?detail=content",
             )
         except Exception:  # noqa: BLE001
             page = {}
@@ -640,14 +655,27 @@ def page_slice_number(st: dict, night: str) -> int:
     return (done.get("count", 0) if done.get("night") == night else 0) + 1
 
 
+def gateway_holds(cfg: dict, now_ts: float) -> bool:
+    """True while the gateway job holds consolidation for the day (owner's D-240): its last run finished ok within
+    `gateway_hold_hours`, or is running and started less than `gateway_stale_minutes` ago."""
+    try:
+        gst = json.loads(pathlib.Path(cfg["gateway_state"]).expanduser().read_text())
+    except KeyError, OSError, ValueError:
+        return False
+    if gst.get("status") == "running":
+        return now_ts - (gst.get("started") or 0) < cfg.get("gateway_stale_minutes", 180) * 60
+    hold = cfg.get("gateway_hold_hours", 26) * 3600
+    return gst.get("status") == "ok" and now_ts - (gst.get("finished") or 0) < hold
+
+
 def decide(cfg: dict, now: dt.datetime, is_calm: bool, pending: int, st: dict) -> str | None:
-    """The slice to queue now, or None. At night: consolidation first, then page slices until the
-    night is closed or
-    `page_slices_per_night` is reached (one when absent), with a consolidation slice between two
-    page slices while
-    facts are pending."""
+    """The slice to queue now, or None. At night: consolidation first, then page slices until the night is closed or
+    `page_slices_per_night` is reached (one when absent), with a consolidation slice between two page slices while
+    facts are pending. While the gateway job holds consolidation (owner's D-240), pending counts as zero: the local
+    model runs no consolidation slice and the night's page slices do not wait for one."""
     if not is_calm or now.timestamp() < st.get("cooldown_until", 0):
         return None
+    pending = 0 if gateway_holds(cfg, now.timestamp()) else pending
     night = night_of(cfg, now)
     number = page_slice_number(st, night)
     pages = (
@@ -671,7 +699,10 @@ def slice_run(cfg: dict, kind: str) -> int:
     number = page_slice_number(st, night)
     yields = kind == "consolidation" or number > 1
     press, swap = readings()
-    log(cfg, f"ADMITTED {kind} (pressure={press} swap={swap}GiB); Ollama {ollama_one_slot(cfg)}")
+    log(
+        cfg,
+        f"ADMITTED {kind} (pressure={press} swap={swap}GiB); Ollama {ollama_one_slot(cfg)}",
+    )
     if kind == "pages" and not in_window(cfg, now):
         log(cfg, "DONE pages: admitted after the window; nothing run")
         return 0
@@ -719,7 +750,10 @@ def slice_run(cfg: dict, kind: str) -> int:
     while stop == "time" and time.time() - t0 < limit:
         time.sleep(30)
         press, swap = readings()
-        peak_swap, peak_press = max(peak_swap, swap or 0.0), max(peak_press, press or "9")
+        peak_swap, peak_press = (
+            max(peak_swap, swap or 0.0),
+            max(peak_press, press or "9"),
+        )
         if not calm(cfg, press, swap):
             stop = f"pressure={press or 'empty'} swap={swap}"
             break
@@ -733,7 +767,8 @@ def slice_run(cfg: dict, kind: str) -> int:
                 break
             elif now_q is not None and len(now_q) > 3:
                 kept_waiting = max(
-                    kept_waiting, longest_wait(now_q[3], admitted, dt.datetime.now(dt.UTC))
+                    kept_waiting,
+                    longest_wait(now_q[3], admitted, dt.datetime.now(dt.UTC)),
                 )
         if kind == "consolidation":
             if not ops(cfg, "consolidation"):
@@ -743,7 +778,10 @@ def slice_run(cfg: dict, kind: str) -> int:
             if time.time() - t0 > cfg["page_sweep_wait_seconds"] and quiet >= 2:
                 stop = "done"
     kinds = ["consolidation"] if kind == "consolidation" else ["refresh_mental_model"]
-    log(cfg, f"STOP {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; cancelling")
+    log(
+        cfg,
+        f"STOP {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; cancelling",
+    )
     # Pages: the API reload just below ends any refresh still running, so only consolidation waits
     # to settle.
     n_cancelled, cancelled = cancel(cfg, kinds, settle=kind == "consolidation")
@@ -869,7 +907,10 @@ def main() -> int:
                     "no slice is queued until a slot is free",
                 )
             return 0
-    log(cfg, f"START {kind} queued (pressure={press} swap={swap:.1f}GiB; {pending} facts pending)")
+    log(
+        cfg,
+        f"START {kind} queued (pressure={press} swap={swap:.1f}GiB; {pending} facts pending)",
+    )
     cfg["ticket_log"].parent.mkdir(parents=True, exist_ok=True)
     wait = cfg["ticket_wait_seconds"]
     with cfg["ticket_log"].open("a") as out:

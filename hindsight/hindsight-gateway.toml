@@ -1,0 +1,20 @@
+# Hindsight's consolidation on a gateway model, once a day (owner's D-240, 2026-12-24: 「日常走网关吧，本地模型作为
+# fallback」). Read by ~/.local/libexec/agent/hindsight-gateway.py, run once a day by launchd
+# io.local.hindsight-gateway. The local slice job (hindsight-night.toml) reads `state` as its gate: while the last run
+# finished ok within its gateway_hold_hours, consolidation stays with the gateway; a failed, missing or stale run hands
+# the waiting facts back to the local model.
+model = "claude-haiku-5-5"   # dmxapi/claude-haiku-5-5, Anthropic Messages through the Claude Code login path
+reasoning_effort = "low"
+cost_limit_yuan = 32.0       # measured need about 13 yuan a day (932 facts for 13.02 at list price, 12-24); twice the measured need
+minutes = 120                # the run's deadline
+at_once = 5                  # banks consolidated at once (the 12-24 clearance ran 5)
+price_in = 0.10              # US dollars per million input tokens, Anthropic list price; dmxapi's own price is not read
+price_out = 0.50
+rate = 7.2                   # yuan per dollar, rounded up
+excluded = ["coding-agent::yheng", "coding-agent::data-department-recruitment"]  # the owner's option 2, 2026-12-24 00:40
+api_base = "http://127.0.0.1:9077"
+token_file = "~/.hindsight/coding-agent.json"
+api_plist = "~/Library/LaunchAgents/io.vectorize.hindsight.api.plist"
+claude_settings = "~/.claude/settings.json"   # the owner's Claude Code settings: apiKeyHelper and ANTHROPIC_BASE_URL
+state = "~/.local/state/hindsight-gateway/state.json"
+log = "~/.local/state/hindsight-gateway/log"
