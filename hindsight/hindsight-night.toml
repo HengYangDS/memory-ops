@@ -3,21 +3,21 @@
 # minute. Every slice runs under one ETHOS host ticket and only while host rule 9's two readings hold (host rules 2
 # and 9; the bounds are read from the rule itself). The consolidation model is set in Hindsight's own launchd job
 # (HINDSIGHT_API_CONSOLIDATION_LLM_MODEL); pages and answers keep Hindsight's default model.
-window_start = "00:30"         # the night window, for the page slices
+window_start = "00:30"                                        # the night window, for the page slices
 window_end = "08:00"
-slice_minutes = 30             # one ticket holds the slot at most this long, plus the end of the slice
-page_sweep_wait_seconds = 420  # a page slice waits at least this long for Hindsight's 5-minute sweep to pick up pages
-pressure_cooldown_minutes = 15 # after a slice stops on memory, wait this long before queueing the next
-ticket_wait_seconds = 21600    # how long one slice may wait in the host queue
-yield_to_waiting = true        # queue only while a slot is free; a consolidation slice ends when a ticket waits (11-30)
-gateway_state = "~/.local/state/hindsight-gateway/state.json"  # the daily gateway job's state (D-240, 12-24)
-gateway_hold_hours = 26        # an ok gateway run holds consolidation for this long; then the local model takes over
-gateway_stale_minutes = 180    # a running gateway state older than this is stale, and the local model takes over
-queue_read_seconds = 10        # deadline of one `ethos host status` read
-page_wait_reopen_minutes = 15  # the first page slice does not yield; a ticket kept waiting longer than this by it reopens that (12-01)
-page_slices_per_night = 4      # owner's D-127 (12-04): another page slice only after one stopped on time or yielded with refreshes left
-paused_retry_days = 7          # owner's D-128 (12-04): a paused page is retried in a page slice at most once in this many days
-paused_retry_per_slice = 2     # paused pages retried at the start of each page slice, oldest failure first. Each refresh may run up to
+slice_minutes = 30                                            # one ticket holds the slot at most this long, plus the end of the slice
+page_sweep_wait_seconds = 420                                 # a page slice waits at least this long for Hindsight's 5-minute sweep to pick up pages
+pressure_cooldown_minutes = 15                                # after a slice stops on memory, wait this long before queueing the next
+ticket_wait_seconds = 21600                                   # how long one slice may wait in the host queue
+yield_to_waiting = true                                       # queue only while a slot is free; a consolidation slice ends when a ticket waits (11-30)
+gateway_state = "~/.local/state/hindsight-gateway/state.json" # the daily gateway job's state (D-240, 12-24)
+gateway_hold_hours = 26                                       # an ok gateway run holds consolidation for this long; then the local model takes over
+gateway_stale_minutes = 180                                   # a running gateway state older than this is stale, and the local model takes over
+queue_read_seconds = 10                                       # deadline of one `ethos host status` read
+page_wait_reopen_minutes = 15                                 # the first page slice does not yield; a ticket kept waiting longer than this by it reopens that (12-01)
+page_slices_per_night = 4                                     # owner's D-127 (12-04): another page slice only after one stopped on time or yielded with refreshes left
+paused_retry_days = 7                                         # owner's D-128 (12-04): a paused page is retried in a page slice at most once in this many days
+paused_retry_per_slice = 2                                    # paused pages retried at the start of each page slice, oldest failure first. Each refresh may run up to
 # Hindsight's 600 s limit (12-04), so the two take at most 20 of the slice's 30 minutes; the median refresh
 # took 135 s (11-29 to 12-04). A retry not started by the slice's end is due again at the next page slice
 recover_failed = true                                                 # reset each bank's failed facts once a night (owner's 「补，确定」, 11-22 11:58)

@@ -60,10 +60,11 @@ nothing. The night's
 first page slice does not yield, so that every night refreshes some pages; later page slices yield
 like consolidation.
 
-With the daily gateway job (owner's D-240, 2026-12-24: 「日常走网关吧，本地模型作为 fallback」), the local model is
-the fallback: while the gateway job's state says it finished ok within `gateway_hold_hours` or is running now (and
-started less than `gateway_stale_minutes` ago), no consolidation slice is queued and the night's page slices do not
-wait for one; a failed, missing or stale state hands consolidation back to the local model as before.
+With the daily gateway job (owner's D-240, 2026-12-24: 「日常走网关吧，本地模型作为 fallback」), the
+local model is the fallback: while the gateway job's state says it finished ok within
+`gateway_hold_hours` or is running now (and started less than `gateway_stale_minutes` ago), no
+consolidation slice is queued and the night's page slices do not wait for one; a failed, missing or
+stale state hands consolidation back to the local model as before.
 
 ETHOS is the version that `ticket_root`'s mise configuration pins, found at each call by
 libexec/queue-ticket.py's
@@ -656,8 +657,9 @@ def page_slice_number(st: dict, night: str) -> int:
 
 
 def gateway_holds(cfg: dict, now_ts: float) -> bool:
-    """True while the gateway job holds consolidation for the day (owner's D-240): its last run finished ok within
-    `gateway_hold_hours`, or is running and started less than `gateway_stale_minutes` ago."""
+    """True while the gateway job holds consolidation for the day (owner's D-240): its last
+    run finished ok within `gateway_hold_hours`, or is running and started less than
+    `gateway_stale_minutes` ago."""
     try:
         gst = json.loads(pathlib.Path(cfg["gateway_state"]).expanduser().read_text())
     except KeyError, OSError, ValueError:
@@ -669,10 +671,11 @@ def gateway_holds(cfg: dict, now_ts: float) -> bool:
 
 
 def decide(cfg: dict, now: dt.datetime, is_calm: bool, pending: int, st: dict) -> str | None:
-    """The slice to queue now, or None. At night: consolidation first, then page slices until the night is closed or
-    `page_slices_per_night` is reached (one when absent), with a consolidation slice between two page slices while
-    facts are pending. While the gateway job holds consolidation (owner's D-240), pending counts as zero: the local
-    model runs no consolidation slice and the night's page slices do not wait for one."""
+    """The slice to queue now, or None. At night: consolidation first, then page slices until
+    the night is closed or `page_slices_per_night` is reached (one when absent), with a
+    consolidation slice between two page slices while facts are pending. While the gateway job
+    holds consolidation (owner's D-240), pending counts as zero: the local model runs no
+    consolidation slice and the night's page slices do not wait for one."""
     if not is_calm or now.timestamp() < st.get("cooldown_until", 0):
         return None
     pending = 0 if gateway_holds(cfg, now.timestamp()) else pending

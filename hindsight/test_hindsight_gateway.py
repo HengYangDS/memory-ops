@@ -1,5 +1,5 @@
 """Tests for hindsight-gateway.py's pure helpers. Run with:
-  /opt/homebrew/bin/python3.14 -I -m unittest discover -s <this folder> -p 'test_hindsight_gateway.py'
+  /opt/homebrew/bin/python3.14 -I -m unittest discover -s hindsight -p 'test_hindsight_gateway.py'
 Nothing here reads the real API, the database or the Claude settings."""
 
 import importlib.util
