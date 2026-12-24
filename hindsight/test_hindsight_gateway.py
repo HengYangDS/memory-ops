@@ -25,15 +25,15 @@ class Gateway(unittest.TestCase):
         self.gw = load()
         self.cfg = self.gw.load(str(HERE / "hindsight-gateway.toml"))
 
-    def test_the_two_kept_back_banks_are_excluded(self):
-        self.assertEqual(
-            set(self.cfg["excluded"]),
-            {"coding-agent::yheng", "coding-agent::data-department-recruitment"},
-        )
+    def test_no_bank_is_excluded(self):
+        self.assertEqual(self.cfg["excluded"], [])
 
-    def test_only_banks_with_waiting_facts_and_not_excluded_are_consolidated(self):
+    def test_only_banks_with_waiting_facts_are_consolidated(self):
         waiting = {"a": 3, "coding-agent::yheng": 710, "b": 0, "c": 1}
-        self.assertEqual(self.gw.allowed(waiting, self.cfg["excluded"]), {"a": 3, "c": 1})
+        self.assertEqual(
+            self.gw.allowed(waiting, self.cfg["excluded"]),
+            {"a": 3, "coding-agent::yheng": 710, "c": 1},
+        )
 
     def test_the_cost_at_list_price_matches_the_12_24_clearance(self):
         self.assertAlmostEqual(
