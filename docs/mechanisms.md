@@ -215,10 +215,14 @@ There is no merged store and no sync between them.
   often times out). Of the other eleven, three already lived in the shared rules, one in the cron job
   (`daily-health-check`, `0 9 * * *`), one was stale and dropped, four became six symphron items
   (G-18, D-244 to D-246, C-40, C-41), and two (host configuration leaves project repositories alone; no
-  computer use on desktop apps) are confirmed but not yet in `agent-rules/rules/AGENTS.md`. Table and
-  backup: `~/projects/handoffs/2026-12-24-hermes-user-md/`.
-- OMH review queue: 10 pending cards on 2026-12-23, one marked blocked; they
-  remain for review under the `omh-memory-curation` procedure.
+  computer use on desktop apps) were added to `agent-rules/rules/AGENTS.md` on 2026-12-24 (agent-rules
+  dev `9af6623`, delivery-limit trims included). Table and backup:
+  `~/projects/handoffs/2026-12-24-hermes-user-md/`.
+- OMH review queue: the 10 cards pending on 2026-12-23 (one blocked) were reviewed on 2026-12-24 and
+  4 were approved (Hermes pre-update snapshot pruning by directory name; the kopia worktree archive
+  budget; the Hermes approval prompt being local to the Mac with a 45 s timeout; the nightly backup of
+  uncommitted worktree changes), 5 rejected (stale `python3` claim, blocked redacted card, stale
+  cua-driver note, dated REA install state, external MCP TypeScript SDK version) and 1 left pending.
 - Session logs: 61 files, 6.6 MB; `state.db` 492 MB.
 
 ## Open items
@@ -231,8 +235,6 @@ There is no merged store and no sync between them.
 - Hindsight: the exports made before the clearing, `~/.local/state/hindsight-gateway-20261224/`, hold memory text; delete
   them on 2026-12-31.
 - Codex: check the cleanup after the next consolidation.
-- Hermes: 10 cards wait in the OMH review queue.
-- Shared rules: two owner-confirmed clauses (host configuration leaves project repositories alone; no
-  computer use on desktop apps) are not yet in `agent-rules/rules/AGENTS.md`. Its delivered guidance is
-  65,491 of 65,536 bytes, so about 120 bytes of existing wording must be trimmed first; reported to the
-  owner.
+- Hermes: one OMH card (`cand_d5f57b8b67da54fb`, a session summary with no durable fact) stays
+  pending: `omh memory reject` refuses it with `stale_review` although the card's `review_revision`
+  equals the stored candidate's (checked 2026-12-24).
