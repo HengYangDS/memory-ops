@@ -145,6 +145,16 @@ There is no merged store and no sync between them.
   manifest and rollback script are in
   `~/projects/handoffs/2026-12-23-claude-memory-dedupe/`. Stale-content review
   remains open.
+- Gone-project stores archived on 2026-12-24 (T-42): the four stores whose
+  project directory no longer exists (`agent-memory`, `ddwg-introduction-film`,
+  `recruitment`, `codex-responses-proxy`; their `memory/` directories, 211
+  files) were moved whole to
+  `~/projects/handoffs/2026-12-23-claude-memory-archive/` with a SHA-256
+  manifest and a README. Before the move the two files held in no live store
+  were copied into one and indexed: `watchdog-plist-pythonpath-trap.md` into
+  the `openai-responses-proxy` store, `shared-memory-targeted-edits.md` into
+  the machine-wide store's `hub-sessions-and-tasks.md`. The recruitment
+  session transcripts stayed under `~/.claude/projects/`.
 - Session transcripts: 33,638 JSONL files, 48.45 GB; `cleanupPeriodDays` is 365. These are harness session logs, not memory stores.
 
 ## Codex memory
@@ -185,7 +195,5 @@ There is no merged store and no sync between them.
   worked.
 - Hindsight: the exports made before the clearing, `~/.local/state/hindsight-gateway-20261224/`, hold memory text; delete
   them on 2026-12-31.
-- Claude Code: archive, never delete, the stores of projects that are gone. Their files quote the owner's words, some
-  of which were found nowhere else, so the typed messages are exported first.
 - Codex: check the cleanup after the next consolidation.
 - Hermes: 10 cards wait in the OMH review queue.
