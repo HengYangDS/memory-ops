@@ -143,8 +143,7 @@ There is no merged store and no sync between them.
   duplicate copies outside one canonical file per group were replaced with
   APFS copy-on-write clones; `MEMORY.md` indexes were not changed. Backups,
   manifest and rollback script are in
-  `~/projects/handoffs/2026-12-23-claude-memory-dedupe/`. Stale-content review
-  remains open.
+  `~/projects/handoffs/2026-12-23-claude-memory-dedupe/`.
 - Gone-project stores archived on 2026-12-24 (T-42): the four stores whose
   project directory no longer exists (`agent-memory`, `ddwg-introduction-film`,
   `recruitment`, `codex-responses-proxy`; their `memory/` directories, 211
@@ -155,6 +154,28 @@ There is no merged store and no sync between them.
   the `openai-responses-proxy` store, `shared-memory-targeted-edits.md` into
   the machine-wide store's `hub-sessions-and-tasks.md`. The recruitment
   session transcripts stayed under `~/.claude/projects/`.
+- Stale-content review done on 2026-12-24 (T-42, committee plan steps 4-6). All
+  moves are recorded with hashes in
+  `~/projects/handoffs/2026-12-23-claude-memory-archive/` (manifest now 594
+  entries; every file can be moved back):
+  - The 19 duplicate groups left in the filmkit, dmgr and di-effect stores (51
+    files, identical to the archived ddwg-introduction-film copy) were moved to
+    the archive; their lines were removed from the three `MEMORY.md` files.
+  - `historical-repos-gate-repair.md` (606 KB in the dmgr store, a prefix of the
+    archived ddwg copy) moved once to
+    `~/projects/di-effect/build/runtime/work/gate-repair/memory-history/`.
+    `ethos-97f828-state.md` (632 KB) moved to
+    `~/projects/ethos/build/evidence/ethos-97f828-state/`; the checkpoint script
+    `~/projects/ethos/build/runtime/work/hardening/lane/checkpoint.zsh` now
+    appends there.
+  - Of the 401 `type: project` files and the 78 home-store files named for
+    ETHOS, archpub or the gateway (29 of those not `type: project`), 331 were
+    moved to the archive (2.48 MB, 18 stores), 98 kept and 1 left unchanged as
+    unsure (`ethos-lane-from-sandboxed-session-2026-10-12.md`). Index lines and
+    46 links in 7 home-store `hub-*.md` files to moved files were removed; 7
+    kept aigw-cli files that shared an index line with moved links were
+    re-indexed. Every store's files are reachable from its `MEMORY.md` and no
+    index or hub link is broken.
 - Session transcripts: 33,638 JSONL files, 48.45 GB; `cleanupPeriodDays` is 365. These are harness session logs, not memory stores.
 
 ## Codex memory
