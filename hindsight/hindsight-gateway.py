@@ -35,7 +35,6 @@ import tomllib
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import hsdb  # noqa: E402
 
 WAITING = (
     "consolidated_at IS NULL AND consolidation_failed_at IS NULL "
@@ -58,6 +57,8 @@ def log(cfg: dict, line: str) -> None:
 
 
 def waiting() -> dict[str, int]:
+    import hsdb
+
     rows = hsdb.db(
         f"SELECT bank_id, count(*) AS n FROM public.memory_units WHERE {WAITING} GROUP BY 1"
     )
