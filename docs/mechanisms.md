@@ -222,7 +222,10 @@ There is no merged store and no sync between them.
   4 were approved (Hermes pre-update snapshot pruning by directory name; the kopia worktree archive
   budget; the Hermes approval prompt being local to the Mac with a 45 s timeout; the nightly backup of
   uncommitted worktree changes), 5 rejected (stale `python3` claim, blocked redacted card, stale
-  cua-driver note, dated REA install state, external MCP TypeScript SDK version) and 1 left pending.
+  cua-driver note, dated REA install state, external MCP TypeScript SDK version) and 1 rejected
+  on retry (a session summary with no durable fact; `omh memory reject` first refused it with
+  `stale_review` although the card revision matched the stored candidate, and a later re-read
+  accepted the same decision). The queue was empty after the review.
 - Session logs: 61 files, 6.6 MB; `state.db` 492 MB.
 
 ## Open items
@@ -235,6 +238,3 @@ There is no merged store and no sync between them.
 - Hindsight: the exports made before the clearing, `~/.local/state/hindsight-gateway-20261224/`, hold memory text; delete
   them on 2026-12-31.
 - Codex: check the cleanup after the next consolidation.
-- Hermes: one OMH card (`cand_d5f57b8b67da54fb`, a session summary with no durable fact) stays
-  pending: `omh memory reject` refuses it with `stale_review` although the card's `review_revision`
-  equals the stored candidate's (checked 2026-12-24).
