@@ -501,6 +501,9 @@ class GatewayGate(unittest.TestCase):
     def setUp(self):
         Yield.setUp(self)
         self.t = time.time()
+        # The hold tests are about consolidation; pin the window off so a run inside 00:30-08:00
+        # does not turn the held night into a page slice. The night test turns it back on.
+        self.hn.in_window = lambda c, now: False
 
     def decide(self, **state):
         self.cfg["gateway_state"].write_text(json.dumps(state) if state else "")
