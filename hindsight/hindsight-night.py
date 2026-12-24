@@ -192,7 +192,7 @@ def night_of(cfg: dict, now: dt.datetime) -> str:
 def state(cfg: dict) -> dict:
     try:
         return json.loads(cfg["state"].read_text())
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return {}
 
 
@@ -662,7 +662,7 @@ def gateway_holds(cfg: dict, now_ts: float) -> bool:
     `gateway_stale_minutes` ago."""
     try:
         gst = json.loads(pathlib.Path(cfg["gateway_state"]).expanduser().read_text())
-    except KeyError, OSError, ValueError:
+    except (KeyError, OSError, ValueError):
         return False
     if gst.get("status") == "running":
         return now_ts - (gst.get("started") or 0) < cfg.get("gateway_stale_minutes", 180) * 60

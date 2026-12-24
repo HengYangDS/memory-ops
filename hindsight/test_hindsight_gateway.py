@@ -2,6 +2,7 @@
   /opt/homebrew/bin/python3.14 -I -m unittest discover -s hindsight -p 'test_hindsight_gateway.py'
 Nothing here reads the real API, the database or the Claude settings."""
 
+import ast
 import importlib.util
 import json
 import pathlib
@@ -54,6 +55,12 @@ class Gateway(unittest.TestCase):
         self.gw.write_state(cfg, status="ok", started=1, finished=2)
         self.assertEqual(json.loads(cfg["state"].read_text())["status"], "ok")
         self.assertFalse((tmp / "sub" / "state.json.tmp").exists())
+
+    def test_both_scripts_parse_on_the_gateway_interpreter(self):
+        # The gateway job runs under hindsight-embed's Python 3.13 and loads hindsight-night.py;
+        # 3.14-only syntax there fails the whole nightly run (2026-12-25 00:30, line 195).
+        for name in ("hindsight-gateway.py", "hindsight-night.py"):
+            ast.parse((HERE / name).read_text(), feature_version=(3, 13))
 
 
 if __name__ == "__main__":
