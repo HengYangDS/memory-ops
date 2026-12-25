@@ -130,6 +130,16 @@ There is no merged store and no sync between them.
   3.14-only `except A, B:` clauses in `hindsight-night.py`, loaded under hindsight-embed's Python 3.13.18 (0
   calls, 0 yuan; fixed `7155ae6`). A manual rerun at 05:51 failed on `Errno 49`; the rerun from 06:13 to 08:13 hit
   its 120-minute deadline: 1,591 calls, 0 failed, 19.4 yuan, waiting 1,544 → 315.
+- On 2026-12-26 the gateway failed twice more before a real run, and `hindsight-night.py` still runs under the
+  gateway's Python 3.13: the gateway runs on hindsight-embed's venv interpreter (3.13.18, `hindsight_api` lives in
+  that venv; the API plist uses the same one). At 00:30 the run failed in 1 s with a SyntaxError at
+  `queue-ticket.py` line 463 (3.14-only `except A, B:`): `hindsight-night.py` loaded that file at import time, and
+  the gateway execs `hindsight-night.py` under 3.13 for `cancel()` only; `queue_ticket()` now loads it on first use
+  (`bfa2318`). At 04:57 and 04:58 manual runs failed with `Not logged in` (5 failed, 0 calls): Claude Code 2.1.358
+  no longer calls `apiKeyHelper` from `--settings`, so the gateway runs the helper itself and passes the key in
+  `ANTHROPIC_API_KEY` (`668f7ef`). The run from 04:56 to 05:40 then consolidated waiting 369 → 77: 428 calls, 9
+  failed, 4.98 yuan, 36.7 minutes, and stopped on `bank failed` (Claude Code reported `API Error: 400` from
+  Bedrock).
 - What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
   new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
   21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day
