@@ -90,6 +90,12 @@ class WordsAudit(unittest.TestCase):
         )
         self.assertEqual((problems, inside, dict(outside)), ([], 0, {"/work/out": 2}))
 
+    def test_a_conversation_in_a_temporary_folder_is_a_test_not_the_owners(self):
+        problems, inside, outside, _ = self.run_audit(
+            {self.transcript("a", tempfile.gettempdir()): [message(1)]}
+        )
+        self.assertEqual((problems, inside, dict(outside)), ([], 0, {}))
+
     def test_a_message_of_unproved_origin_counts_where_the_client_never_proves_it(self):
         said = [message(1, "pending", agent="codex")]
         problems, inside, *_ = self.run_audit({self.transcript("a"): said}, agent="codex")

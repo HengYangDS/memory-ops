@@ -19,6 +19,8 @@ or cannot be read, a private chat is not served, an item has no path, or no type
 at all: then the audit itself no longer sees them. Messages typed outside every scope, or in any
 other conversation without a folder, are counted, not flagged: the owner decides what a record
 covers.
+A conversation in a temporary folder is a test harness's run, not the owner's words, and is left
+out.
 
 Run it with symphron's own interpreter, since the extractor is a package function:
     "$(dirname "$(readlink -f ~/.local/bin/symphron)")/python" -I words_audit.py [days=3]
@@ -32,6 +34,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from contextlib import suppress
 from itertools import chain
@@ -190,6 +193,16 @@ def hermes(home: Path, since: float, extract):
         yield "hermes", name, lambda c=cwd: c, lambda n=name: extract(store, n)
 
 
+def temporary(cwd: str | None) -> bool:
+    """A conversation in a temporary folder is a test harness's run: Codex and Hermes do not say
+    who wrote a message, so a test prompt there would count as typed unless it is left out."""
+    if not cwd:
+        return False
+    path = Path(cwd).resolve()
+    roots = (Path(tempfile.gettempdir()).resolve(), Path("/tmp").resolve())
+    return any(path.is_relative_to(root) for root in roots)
+
+
 def audit(conversations, serves, stored: Counter, delivered: set, since: str, until: str):
     """(problem lines, typed messages in scope, typed outside by folder, conversations read)."""
     problems, inside, outside, read = [], 0, Counter(), 0
@@ -206,7 +219,8 @@ def audit(conversations, serves, stored: Counter, delivered: set, since: str, un
         if not messages:
             continue
         if not served:
-            outside[cwd or f"{agent} without a folder"] += len(messages)
+            if not temporary(cwd):
+                outside[cwd or f"{agent} without a folder"] += len(messages)
             continue
         inside += len(messages)
         # counted, since the answers of one Hermes form share a key
