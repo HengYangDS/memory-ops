@@ -116,7 +116,7 @@ class Yield(unittest.TestCase):
         # 12-19 12:22: a slice queued at 18.4 GiB of swap used, above the 15.2 GiB that rule 9 asked
         # for since 12:15.
         # 12-21: the rule's limit is absolute, so the swap total no longer lowers it.
-        qt, totals = self.hn.QUEUE_TICKET, {"total": "19456.00M"}
+        qt, totals = self.hn.queue_ticket(), {"total": "19456.00M"}
         self.addCleanup(setattr, qt, "sysctl", qt.sysctl)
         self.addCleanup(setattr, qt, "rules_text", qt.rules_text)
         qt.sysctl = lambda name: (
@@ -147,7 +147,7 @@ class Yield(unittest.TestCase):
             "/root/a": ("/pin/bin/ethos", "mise"),
             "/root/b": (None, "/root/b pins no ethos (x) and none is on PATH"),
         }
-        self.hn.QUEUE_TICKET.find_ethos = lambda root, timeout: (
+        self.hn.queue_ticket().find_ethos = lambda root, timeout: (
             asked.append((root, timeout)) or found[root]
         )
         got = [self.real_ethos_bin(dict(self.cfg, ticket_root=pathlib.Path(r))) for r in found]

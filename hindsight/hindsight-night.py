@@ -109,12 +109,19 @@ IDLE_KEYS = {
 }
 # Removed during a page slice: Hindsight's default sweep.
 PAGES_ON = "HINDSIGHT_API_MENTAL_MODEL_REFRESH_TICK_SECONDS"
-_spec = importlib.util.spec_from_file_location(
-    "queue_ticket",
-    pathlib.Path.home() / ".local" / "libexec" / "agent" / "queue-ticket.py",
-)
-QUEUE_TICKET = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(QUEUE_TICKET)
+_QUEUE_TICKET = None
+
+
+def queue_ticket():
+    # loaded on first use: the gateway runs this file under Python 3.13 and never calls this,
+    # while queue-ticket.py may use 3.14-only syntax (12-26 SyntaxError in the gateway's import)
+    global _QUEUE_TICKET
+    if _QUEUE_TICKET is None:
+        path = pathlib.Path.home() / ".local/libexec/agent/queue-ticket.py"
+        spec = importlib.util.spec_from_file_location("queue_ticket", path)
+        _QUEUE_TICKET = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_QUEUE_TICKET)
+    return _QUEUE_TICKET
 
 
 def load(path: str) -> dict:
@@ -165,7 +172,7 @@ def rule9() -> tuple[float, str] | None:
     rule 9 for every entry: until 12-19 this file compared against a copy of the 32 GiB cap in its
     config, and queued
     a slice at 12:22 above the 15.2 GiB that the rule landed at 12:15 asked for."""
-    bounds = QUEUE_TICKET.rule9_bounds()
+    bounds = queue_ticket().rule9_bounds()
     if bounds is None:
         return None
     return float(bounds[0]), bounds[1]
@@ -627,7 +634,7 @@ def ethos_bin(cfg: dict) -> tuple[str | None, str]:
     for every queue
     entry on this host, or None with its reason. launchd's PATH holds mise and no `ethos`, so this
     is the pin."""
-    found, source = QUEUE_TICKET.find_ethos(
+    found, source = queue_ticket().find_ethos(
         str(cfg["ticket_root"]), timeout=cfg["queue_read_seconds"]
     )
     return (found, "") if found else (None, source)
@@ -782,10 +789,7 @@ def slice_run(cfg: dict, kind: str) -> int:
             if time.time() - t0 > cfg["page_sweep_wait_seconds"] and quiet >= 2:
                 stop = "done"
     kinds = ["consolidation"] if kind == "consolidation" else ["refresh_mental_model"]
-    log(
-        cfg,
-        f"STOP {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; cancelling",
-    )
+    log(cfg, f"STOP {kind} ({stop}) after {round((time.time() - t0) / 60, 1)} min; cancelling")
     # Pages: the API reload just below ends any refresh still running, so only consolidation waits
     # to settle.
     n_cancelled, cancelled = cancel(cfg, kinds, settle=kind == "consolidation")
