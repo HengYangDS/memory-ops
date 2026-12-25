@@ -22,6 +22,7 @@ import asyncio
 import collections
 import contextvars
 import datetime as dt
+import errno
 import importlib.util
 import json
 import logging
@@ -63,6 +64,36 @@ def waiting() -> dict[str, int]:
         f"SELECT bank_id, count(*) AS n FROM public.memory_units WHERE {WAITING} GROUP BY 1"
     )
     return {r["bank_id"]: int(r["n"]) for r in rows}
+
+
+PORTS_FULL = errno.EADDRNOTAVAIL  # 49 on macOS: the localhost port pool has no free port
+
+
+def retry_ports(call, cfg: dict, what: str, attempts: int = 12, wait: float = 10.0):
+    """Call call(); while it raises EADDRNOTAVAIL (every localhost port is busy or in TIME_WAIT,
+    as Synology Drive's recent-files loop did on 12-25) log, wait and try again."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return call()
+        except OSError as error:
+            if error.errno != PORTS_FULL or attempt == attempts:
+                raise
+            log(cfg, f"{what}: no free localhost port (Errno 49), retry {attempt} in {wait:.0f} s")
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+async def retry_ports_async(call, cfg: dict, what: str, attempts: int = 12, wait: float = 10.0):
+    """The same for a callable that returns an awaitable."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return await call()
+        except OSError as error:
+            if error.errno != PORTS_FULL or attempt == attempts:
+                raise
+            log(cfg, f"{what}: no free localhost port (Errno 49), retry {attempt} in {wait:.0f} s")
+            await asyncio.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def allowed(waiting_map: dict[str, int], excluded: list[str]) -> dict[str, int]:
@@ -171,12 +202,17 @@ async def run(cfg: dict, names: list[str], todo: dict[str, int], c, state) -> No
         return got
 
     ClaudeCodeLLM.call = guarded
-    engine = MemoryEngine(run_migrations=False)
-    assert (
-        engine._consolidation_llm_config.provider == "claude-code"
-        and engine._consolidation_llm_config.model == cfg["model"]
-    )
-    await engine.initialize()
+
+    async def start_engine():
+        fresh = MemoryEngine(run_migrations=False)
+        assert (
+            fresh._consolidation_llm_config.provider == "claude-code"
+            and fresh._consolidation_llm_config.model == cfg["model"]
+        )
+        await fresh.initialize()
+        return fresh
+
+    engine = await retry_ports_async(start_engine, cfg, "engine init")
     log(cfg, f"engine ready after {time.time() - begun:.0f} s")
     gate = asyncio.Semaphore(cfg["at_once"])
 
@@ -228,13 +264,15 @@ def main() -> int:
     started = time.time()
     log(cfg, f"START gateway model={cfg['model']}")
     write_state(cfg, status="running", started=started, date=dt.datetime.now().strftime("%F"))
-    before = waiting()
-    todo = allowed(before, cfg["excluded"])
-    names = sorted(todo, key=lambda b: -todo[b])
+    before: dict[str, int] = {}
+    todo: dict[str, int] = {}
     c = collections.Counter()
     state = {"row": 0, "stop": "", "last": time.time()}
     reason = ""
     try:
+        before = retry_ports(waiting, cfg, "waiting")
+        todo = allowed(before, cfg["excluded"])
+        names = sorted(todo, key=lambda b: -todo[b])
         if names:
             os.umask(0o077)
             host = json.loads(cfg["claude_settings"].read_text(encoding="utf-8"))
@@ -276,7 +314,7 @@ def main() -> int:
                 logging.basicConfig(
                     level=logging.WARNING, filename=cfg["log"].parent / "warnings.log"
                 )
-                cancelled, line = take_over(cfg)
+                cancelled, line = retry_ports(lambda: take_over(cfg), cfg, "take over")
                 if cancelled:
                     log(cfg, f"took over from the local slice: {line}")
                 asyncio.run(run(cfg, names, todo, c, state))
@@ -286,7 +324,11 @@ def main() -> int:
         status = "ok" if not reason else "failed"
     except Exception as error:  # noqa: BLE001 - any failure hands the facts back to the local model
         status, reason = "failed", f"{type(error).__name__}: {str(error)[:200]}"
-    after = waiting()
+    try:
+        after = retry_ports(waiting, cfg, "waiting")
+    except Exception as error:  # noqa: BLE001 - the run is over; record it without a fresh count
+        log(cfg, f"waiting after the run failed: {type(error).__name__}: {str(error)[:200]}")
+        after = before
     cost = round(yuan(c, cfg), 2)
     write_state(
         cfg,

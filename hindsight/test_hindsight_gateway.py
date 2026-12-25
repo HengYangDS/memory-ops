@@ -3,6 +3,8 @@
 Nothing here reads the real API, the database or the Claude settings."""
 
 import ast
+import asyncio
+import errno
 import importlib.util
 import json
 import pathlib
@@ -61,6 +63,51 @@ class Gateway(unittest.TestCase):
         # 3.14-only syntax there fails the whole nightly run (2026-12-25 00:30, line 195).
         for name in ("hindsight-gateway.py", "hindsight-night.py"):
             ast.parse((HERE / name).read_text(), feature_version=(3, 13))
+
+    def test_a_full_port_pool_is_retried_and_other_errors_are_not(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        cfg = dict(self.cfg, log=tmp / "log")
+        tries = []
+
+        def flaky():
+            tries.append(1)
+            if len(tries) < 3:
+                raise OSError(errno.EADDRNOTAVAIL, "Can't assign requested address")
+            return "ok"
+
+        self.assertEqual(self.gw.retry_ports(flaky, cfg, "x", attempts=5, wait=0), "ok")
+        self.assertEqual(len(tries), 3)
+        self.assertEqual(cfg["log"].read_text().count("retry"), 2)
+        with self.assertRaises(OSError) as refused:
+            self.gw.retry_ports(
+                lambda: (_ for _ in ()).throw(OSError(errno.ECONNREFUSED, "refused")),
+                cfg,
+                "x",
+                wait=0,
+            )
+        self.assertEqual(refused.exception.errno, errno.ECONNREFUSED)
+        with self.assertRaises(OSError):
+            self.gw.retry_ports(
+                lambda: (_ for _ in ()).throw(OSError(errno.EADDRNOTAVAIL, "full")),
+                cfg,
+                "x",
+                attempts=2,
+                wait=0,
+            )
+
+    def test_the_async_retry_waits_for_a_free_port(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        cfg = dict(self.cfg, log=tmp / "log")
+        calls = []
+
+        async def flaky():
+            calls.append(1)
+            if len(calls) == 1:
+                raise OSError(errno.EADDRNOTAVAIL, "Can't assign requested address")
+            return 7
+
+        got = asyncio.run(self.gw.retry_ports_async(flaky, cfg, "x", attempts=3, wait=0))
+        self.assertEqual((got, len(calls)), (7, 2))
 
 
 if __name__ == "__main__":
