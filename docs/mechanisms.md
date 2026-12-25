@@ -45,6 +45,10 @@ There is no merged store and no sync between them.
 - Audit: `intent/words_audit.py`, called by the daily audit task, compares the conversations of the three agents with the
   ledger through symphron's own extractors, names a conversation that was never served, and names a new item that has
   no path.
+  On 2026-12-25 it also knows the fleet-wide items (`EVERY_PROJECT`) meant for every project (`1d1b532`), skips
+  conversations whose folder resolves under the temp directory or `/tmp` (test-harness runs, since Codex and
+  Hermes do not say who wrote a message; `9c9eac8`), and matches a Codex message stored before symphron 0.10.2
+  under its completed item's id through `completed_id` (`79d8ff2`).
 - Private Hermes chats have no folder, so the record names them one by one in `chats` of
   `~/.config/symphron/config.toml` (symphron 0.10.0): one on WeChat and one on WeCom, both with the owner alone. Their 50
   older messages were read in on 2026-12-23. The agent there is shown only the items that apply everywhere. The audit
@@ -115,6 +119,17 @@ There is no merged store and no sync between them.
   refresh stays on the local model. Chosen on the 12-24 trial and clearance: 1,051 requests, none failed, about 12,000
   input and 1,000 output tokens per fact, about 13 yuan for a day's 945 facts; the blind comparison preferred it to the
   local model 9 times, tied 8 and lost once (one judge, weak evidence).
+- Gateway and local retries for `Errno 49` (2026-12-25). Synology Drive's UI process loops pushing about 4.3 million
+  recent files to its daemon on 127.0.0.1:49237, one short connection per push; in a burst up to 16,185 TIME_WAIT
+  sockets on a host with 16,384 ephemeral ports, so any new localhost connection intermittently fails with
+  `Can't assign requested address`; the Hindsight API's own requests were not exempt. Both Hindsight scripts now
+  retry `EADDRNOTAVAIL`: the gateway 12 × 10 s (`7990b34`), on its opening and closing `waiting()`, `take_over()`
+  and engine start, and `hindsight-night.py`'s `api()` 6 × 5 s (`a88c6f2`). The owner said 「我手动启动的」 and
+  chose 「你自行做最佳决策」 on 2026-12-25, so Synology Drive stays running as he started it; the loop itself is
+  Synology Drive's. The gateway's first 00:30 run on 2026-12-25 failed at once with a SyntaxError: two Python
+  3.14-only `except A, B:` clauses in `hindsight-night.py`, loaded under hindsight-embed's Python 3.13.18 (0
+  calls, 0 yuan; fixed `7155ae6`). A manual rerun at 05:51 failed on `Errno 49`; the rerun from 06:13 to 08:13 hit
+  its 120-minute deadline: 1,591 calls, 0 failed, 19.4 yuan, waiting 1,544 → 315.
 - What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
   new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
   21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day
