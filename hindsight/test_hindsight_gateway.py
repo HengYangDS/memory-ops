@@ -95,6 +95,9 @@ class Gateway(unittest.TestCase):
                 wait=0,
             )
 
+    def test_the_api_key_helper_output_is_stripped(self):
+        self.assertEqual(self.gw.api_key("printf 'sk-test\\n'"), "sk-test")
+
     def test_the_async_retry_waits_for_a_free_port(self):
         tmp = pathlib.Path(tempfile.mkdtemp())
         cfg = dict(self.cfg, log=tmp / "log")

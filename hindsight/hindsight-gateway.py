@@ -120,6 +120,14 @@ def write_state(cfg: dict, **fields) -> None:
     tmp.replace(path)
 
 
+def api_key(helper: str) -> str:
+    """The key the host's apiKeyHelper prints. Claude Code 2.1.358 no longer calls apiKeyHelper
+    from --settings (12-26 04:57: Not logged in), so the gateway hands the key over in
+    ANTHROPIC_API_KEY, which the CLI accepts."""
+    out = subprocess.run(helper, shell=True, capture_output=True, text=True, check=True).stdout
+    return out.strip()
+
+
 def load_api_env() -> None:
     """The running Hindsight API's own settings, for a second process beside it. Values are never
     printed."""
@@ -276,6 +284,7 @@ def main() -> int:
         if names:
             os.umask(0o077)
             host = json.loads(cfg["claude_settings"].read_text(encoding="utf-8"))
+            os.environ["ANTHROPIC_API_KEY"] = api_key(host["apiKeyHelper"])
             settings = cfg["state"].parent / "settings.json"
             settings.parent.mkdir(parents=True, exist_ok=True)
             settings.write_text(
