@@ -1,0 +1,4 @@
+# Native import identity of memory-ops. hindsight/hindsight-gateway.py and hindsight-night.py
+# import hsdb (next to them) and the running Hindsight API's hindsight_api by adding
+# hindsight/ or the API's env to sys.path at run time.
+known_first_party = ["hsdb", "hindsight_api"]
