@@ -96,6 +96,20 @@ class WordsAudit(unittest.TestCase):
         )
         self.assertEqual((problems, inside, dict(outside)), ([], 0, {}))
 
+    def test_a_codex_message_stored_under_its_completed_item_id_is_found(self):
+        said = [message(1, "pending", agent="codex") | {"completed_id": "item-1"}]
+        stored = [message(1, "pending", agent="codex") | {"message_id": "item-1"}]
+        problems, inside, *_ = self.run_audit(
+            {self.transcript("a"): said}, stored=stored, agent="codex"
+        )
+        self.assertEqual((problems, inside), ([], 1))
+
+    def test_a_codex_message_whose_completed_item_is_not_stored_is_missed(self):
+        said = [message(1, "pending", agent="codex") | {"completed_id": "item-2"}]
+        stored = [message(1, "pending", agent="codex") | {"message_id": "item-1"}]
+        problems, *_ = self.run_audit({self.transcript("a"): said}, stored=stored, agent="codex")
+        self.assertEqual(problems, ["MISSED  codex a in /work/in: 1 of 1"])
+
     def test_a_message_of_unproved_origin_counts_where_the_client_never_proves_it(self):
         said = [message(1, "pending", agent="codex")]
         problems, inside, *_ = self.run_audit({self.transcript("a"): said}, agent="codex")

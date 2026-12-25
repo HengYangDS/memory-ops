@@ -203,6 +203,27 @@ def temporary(cwd: str | None) -> bool:
     return any(path.is_relative_to(root) for root in roots)
 
 
+def missing(messages: list[dict], stored: Counter) -> int:
+    """How many messages the ledger does not hold: by their own key, or, for a Codex message
+    stored before symphron 0.10.2 under its completed item's id, by that id."""
+    by_id = Counter()
+    for k, n in stored.items():
+        by_id[(k[0], k[1], k[2], k[4])] += n
+    left, count = Counter(stored), 0
+    for m in messages:
+        k = key(m)
+        if left[k]:
+            left[k] -= 1
+            by_id[(k[0], k[1], k[2], k[4])] -= 1
+            continue
+        alias = (m.get("agent"), m.get("session"), m.get("completed_id"), m.get("index"))
+        if m.get("completed_id") and by_id[alias]:
+            by_id[alias] -= 1
+            continue
+        count += 1
+    return count
+
+
 def audit(conversations, serves, stored: Counter, delivered: set, since: str, until: str):
     """(problem lines, typed messages in scope, typed outside by folder, conversations read)."""
     problems, inside, outside, read = [], 0, Counter(), 0
@@ -224,7 +245,7 @@ def audit(conversations, serves, stored: Counter, delivered: set, since: str, un
             continue
         inside += len(messages)
         # counted, since the answers of one Hermes form share a key
-        if missed := (Counter(map(key, messages)) - stored).total():
+        if missed := missing(messages, stored):
             problems.append(f"MISSED  {name} in {cwd}: {missed} of {len(messages)}")
         if session not in delivered and any(map(prompted, messages)):
             problems.append(f"UNDELIVERED  {name} in {cwd}: no projection was ever sent to it")
