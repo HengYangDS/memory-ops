@@ -44,7 +44,26 @@ OWN = ("own", "control")
 COVERED_SINCE = "2026-12-23T14:10:00"
 LARGEST = 10**9  # bytes; reading a larger log would take the time the whole audit has
 # Read one by one on 2026-12-23 and meant for every project; check a new one before adding it.
-EVERY_PROJECT = frozenset({"C-2", "C-19", "R-15", "R-54"})
+EVERY_PROJECT = frozenset(
+    {
+        "C-2",
+        "C-19",
+        "R-15",
+        "R-54",
+        "R-68",
+        "G-18",
+        "D-244",
+        "D-245",
+        "D-246",
+        "C-40",
+        "C-41",
+        "G-20",
+        "C-44",
+        "C-45",
+        "C-46",
+        "D-249",
+    }
+)
 # `question` is left out: the ledger stores it with secrets redacted, so it need not match.
 KEYS = ("agent", "session", "message_id", "timestamp", "index")
 
@@ -134,7 +153,12 @@ def written_since(paths, since: float) -> list[Path]:
 
 def claude_code(home: Path, since: float, extract):
     for path in written_since((home / ".claude/projects").glob("*/*.jsonl"), since):
-        yield "claude-code", path.stem, lambda p=path: first_cwd(p), lambda p=path: extract(p)
+        yield (
+            "claude-code",
+            path.stem,
+            lambda p=path: first_cwd(p),
+            lambda p=path: extract(p),
+        )
 
 
 def codex(home: Path, since: float, extract):
@@ -159,7 +183,8 @@ def hermes(home: Path, since: float, extract):
     recent = "select session_id from messages where role = 'user' and timestamp >= ?"
     with sqlite3.connect(f"file:{store}?mode=ro", uri=True) as open_store:
         found = open_store.execute(
-            f"select id, cwd from sessions where id in ({recent}) order by started_at", (since,)
+            f"select id, cwd from sessions where id in ({recent}) order by started_at",
+            (since,),
         ).fetchall()
     for name, cwd in found:
         yield "hermes", name, lambda c=cwd: c, lambda n=name: extract(store, n)
