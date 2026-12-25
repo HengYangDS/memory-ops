@@ -89,6 +89,7 @@ and waits for it)
 from __future__ import annotations
 
 import datetime as dt
+import errno
 import importlib.util
 import json
 import os
@@ -201,15 +202,22 @@ def save_state(cfg: dict, st: dict) -> None:
     cfg["state"].write_text(json.dumps(st))
 
 
-def api(cfg: dict, method: str, path: str, body: dict | None = None):
+def api(cfg: dict, method: str, path: str, body: dict | None = None, attempts=6, wait=5.0):
     token = json.loads(cfg["token_file"].read_text()).get("apiToken") or ""
     data = json.dumps(body).encode() if body is not None else b"" if method == "POST" else None
     req = urllib.request.Request(cfg["api_base"] + path, data=data, method=method)
     req.add_header("Content-Type", "application/json")
     if token:
         req.add_header("Authorization", "Bearer " + token)
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return json.loads(resp.read() or b"{}")
+    for left in range(attempts - 1, -1, -1):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.loads(resp.read() or b"{}")
+        except urllib.error.URLError as error:
+            # 49 EADDRNOTAVAIL: no free localhost port (Synology Drive's recent-files loop, 12-25)
+            if getattr(error.reason, "errno", None) != errno.EADDRNOTAVAIL or not left:
+                raise
+            time.sleep(wait)
 
 
 def banks(cfg: dict) -> list[str]:
@@ -241,11 +249,10 @@ def ops(cfg: dict, kind: str) -> list[tuple[str, str, str]]:
     for bank in banks(cfg):
         for status in ("pending", "processing"):
             try:
-                res = api(
-                    cfg,
-                    "GET",
-                    f"/v1/default/banks/{q(bank)}/operations?status={status}&type={kind}&limit=100",
+                path = (
+                    f"/v1/default/banks/{q(bank)}/operations?status={status}&type={kind}&limit=100"
                 )
+                res = api(cfg, "GET", path)
             except Exception:  # noqa: BLE001
                 continue
             found += [
@@ -560,11 +567,8 @@ def settle_retries(cfg: dict, submitted: dict[str, tuple[str, float]]) -> tuple[
     for pid, (bank, at) in submitted.items():
         since = dt.datetime.fromtimestamp(at, dt.UTC)
         try:
-            page = api(
-                cfg,
-                "GET",
-                f"/v1/default/banks/{q(bank)}/mental-models/{q(pid)}?detail=content",
-            )
+            path = f"/v1/default/banks/{q(bank)}/mental-models/{q(pid)}?detail=content"
+            page = api(cfg, "GET", path)
         except Exception:  # noqa: BLE001
             page = {}
         done, failed_at = (
@@ -753,10 +757,7 @@ def slice_run(cfg: dict, kind: str) -> int:
     while stop == "time" and time.time() - t0 < limit:
         time.sleep(30)
         press, swap = readings()
-        peak_swap, peak_press = (
-            max(peak_swap, swap or 0.0),
-            max(peak_press, press or "9"),
-        )
+        peak_swap, peak_press = max(peak_swap, swap or 0.0), max(peak_press, press or "9")
         if not calm(cfg, press, swap):
             stop = f"pressure={press or 'empty'} swap={swap}"
             break

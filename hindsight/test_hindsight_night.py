@@ -3,6 +3,7 @@
 Nothing here reads the real queue, the API or Ollama: each test replaces those calls."""
 
 import datetime as dt
+import errno
 import importlib.util
 import json
 import os
@@ -11,6 +12,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 QUEUE = {
@@ -41,10 +43,7 @@ class Yield(unittest.TestCase):
         hn = self.hn
         hn.readings = lambda: ("1", 2.0)
         self.real_rule9 = hn.rule9
-        hn.rule9 = lambda: (
-            15.0,
-            "1",
-        )  # the host's own swap total and rules file stay out of these tests
+        hn.rule9 = lambda: (15.0, "1")  # the host's own swap total and rules file stay out of tests
         hn.pending_by_bank = lambda c: {"b": 5}
         hn.api_env = lambda c: dict(hn.IDLE_KEYS)
         real_run, real_sleep = subprocess.run, time.sleep
@@ -217,11 +216,7 @@ class Yield(unittest.TestCase):
             },
         )
         codes = []
-        for hhmm in (
-            (10, 5),
-            (10, 6),
-            (11, 0),
-        ):  # a 01:00 night slot would open the page window; 10:05 does not
+        for hhmm in ((10, 5), (10, 6), (11, 0)):  # a 01:00 slot would open pages; 10:05 does not
             clock["now"] = dt.datetime(2026, 12, 19, *hhmm)
             codes.append(self.hn.main())
         self.assertEqual(codes, [1, 1, 1])
@@ -569,10 +564,7 @@ class FakeAPI:
         if path.startswith("/v1/default/banks?"):
             return {"banks": [{"bank_id": "b"}]}
         if path.endswith("/stats"):
-            return {
-                "pending_consolidation": 0,
-                "paused_mental_models": self.paused_count,
-            }
+            return {"pending_consolidation": 0, "paused_mental_models": self.paused_count}
         if "/operations?" in path:
             return {"operations": []}
         if path.endswith("/mental-models?limit=1000"):
@@ -629,12 +621,7 @@ class PausedRetry(unittest.TestCase):
                     "unexpected_error",
                 )
             ],
-            "mid": [
-                fail(
-                    "DocumentContractError: document contract output refused",
-                    "no_answer",
-                )
-            ],
+            "mid": [fail("DocumentContractError: document contract output refused", "no_answer")],
             "new": [
                 fail(
                     "Task exceeded the 300s wall-clock limit for 'refresh_mental_model'",
@@ -826,6 +813,26 @@ class PausedRetry(unittest.TestCase):
         hn.api(cfg, "POST", "/y")
         self.assertEqual((seen[0].get_method(), seen[0].data), ("POST", b'{"mode": "full"}'))
         self.assertEqual((seen[1].get_method(), seen[1].data), ("POST", b""))
+
+    def test_api_retries_when_no_localhost_port_is_free(self):
+        hn = load()
+        real = hn.urllib.request.urlopen
+        self.addCleanup(setattr, hn.urllib.request, "urlopen", real)
+        token = self.tmp / "token.json"
+        token.write_text("{}")
+        cfg = dict(self.cfg, token_file=token)
+        resp, calls = mock.MagicMock(), []
+        resp.__enter__.return_value.read.return_value = b"{}"
+
+        def urlopen(req, timeout):
+            calls.append(1)
+            if len(calls) < 3:
+                raise hn.urllib.error.URLError(OSError(errno.EADDRNOTAVAIL, "full"))
+            return resp
+
+        hn.urllib.request.urlopen = urlopen
+        self.assertEqual(hn.api(cfg, "GET", "/x", attempts=5, wait=0), {})
+        self.assertEqual(len(calls), 3)
 
 
 if __name__ == "__main__":
