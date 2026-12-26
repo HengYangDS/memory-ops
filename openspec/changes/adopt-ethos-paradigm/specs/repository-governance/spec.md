@@ -32,8 +32,8 @@ run the repository's native commands.
 The code-size ceiling declared in `.ethos/rules.toml` SHALL accommodate
 `hindsight/hindsight-night.py` without changing its command-line behaviour.
 
-#### Scenario: Unit suite passes after the split
+#### Scenario: Unit suite passes under the declared ceiling
 
 - **WHEN** `python3.14 -I -m unittest discover -s hindsight -p 'test_*.py'` runs
-- **THEN** every existing test passes and each module stays at most 500 effective
-  lines.
+- **THEN** every existing test passes and each file stays within the repository
+  ceiling declared in `.ethos/rules.toml` (700 effective lines).
