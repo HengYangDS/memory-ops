@@ -3,7 +3,7 @@
 # io.local.hindsight-gateway. The local slice job (hindsight-night.toml) reads `state` as its gate: while the last run
 # finished ok within its gateway_hold_hours, consolidation stays with the gateway; a failed, missing or stale run hands
 # the waiting facts back to the local model.
-model = "claude-haiku-5-5"                                            # dmxapi/claude-haiku-5-5, Anthropic Messages through the Claude Code login path
+model = "claude-code-haiku-5-5"                                       # Suhe.AI claude-code-haiku-5-5 (the Claude Code alias); the plain claude-haiku-5-5 routed to Bedrock and rejected the empty tool list (12-26 05:40)
 reasoning_effort = "low"
 cost_limit_yuan = 32.0                                                # measured need about 13 yuan a day (932 facts for 13.02 at list price, 12-24); twice the measured need
 minutes = 120                                                         # the run's deadline
