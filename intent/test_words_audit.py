@@ -204,6 +204,24 @@ class WordsAudit(unittest.TestCase):
         items = [item(accepted), item("D-1", "done"), item("D-2", applies=["/work"]), item("D-3")]
         self.assertEqual(words_audit.unscoped(items), ["UNSCOPED  D-3 (decision) has no path"])
 
+    def test_an_item_whose_absolute_path_no_longer_exists_is_named(self):
+        def item(name, applies):
+            return {"id": name, "level": "decision", "state": "active", "applies": applies}
+
+        gone = str(self.folder / "renamed-away")
+        items = [
+            item("D-1", [str(self.folder), gone + "/**"]),
+            item("D-2", ["relative/**"]),
+            item("D-3", [str(self.folder), gone]),
+        ]
+        self.assertEqual(
+            words_audit.deadpaths(items),
+            [
+                f"DEADPATH  D-1 (decision): {gone}/** does not exist",
+                f"DEADPATH  D-3 (decision): {gone} does not exist",
+            ],
+        )
+
     def test_a_transcript_without_a_folder_has_none(self):
         path = self.folder / "none.jsonl"
         path.write_text('{"type":"summary"}\n')

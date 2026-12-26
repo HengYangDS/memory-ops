@@ -10,15 +10,16 @@ user's counts. A Codex sub-agent's log is left out: its messages are the parent 
 A conversation in scope with a prompt since COVERED_SINCE must also have had a delivery.
 
 It also names each item in force that carries no path and is not in EVERY_PROJECT: such an item is
-sent to every conversation, which its writer may not have meant. And it names each private Hermes
-chat that no record serves, by its source and never by its id.
+sent to every conversation, which its writer may not have meant, and each item in force whose
+absolute path no longer exists, such as one left behind by a renamed or deleted folder. And it names
+each private Hermes chat that no record serves, by its source and never by its id.
 
 Prints counts, item ids, session id prefixes and folders, never a message. Exit 0 when nothing is
 found, 2 when a message in a record's scope is not stored, a conversation in scope had no delivery
-or cannot be read, a private chat is not served, an item has no path, or no typed message is found
-at all: then the audit itself no longer sees them. Messages typed outside every scope, or in any
-other conversation without a folder, are counted, not flagged: the owner decides what a record
-covers.
+or cannot be read, a private chat is not served, an item has no path or names a path that is gone,
+or no typed message is found at all: then the audit itself no longer sees them. Messages typed
+outside every scope, or in any other conversation without a folder, are counted, not flagged:
+the owner decides what a record covers.
 A conversation in a temporary folder is a test harness's run, not the owner's words, and is left
 out.
 
@@ -120,6 +121,17 @@ def unscoped(items: list[dict]) -> list[str]:
         f"UNSCOPED  {item['id']} ({item['level']}) has no path"
         for item in items
         if item["state"] == "active" and not item["applies"] and item["id"] not in EVERY_PROJECT
+    ]
+
+
+def deadpaths(items: list[dict]) -> list[str]:
+    """The items in force whose absolute path no longer exists: a renamed or deleted folder."""
+    return [
+        f"DEADPATH  {item['id']} ({item['level']}): {pattern} does not exist"
+        for item in items
+        if item["state"] == "active"
+        for pattern in (item["applies"] or [])
+        if pattern.startswith("/") and not Path(pattern.split("*", 1)[0].split("?", 1)[0]).exists()
     ]
 
 
@@ -321,7 +333,8 @@ def main() -> int:
         problems.append(f"UNREAD  the private Hermes chats: {type(error).__name__}")
     for record in declared:
         if record["scope"]:  # one that names conversations only reaches no other
-            problems += unscoped(items_of(record["name"]))
+            items = items_of(record["name"])
+            problems += unscoped(items) + deadpaths(items)
     if read and not inside and not outside:
         problems.append("NONE  no typed message found; check the audit before trusting it")
     total = inside + sum(outside.values())
