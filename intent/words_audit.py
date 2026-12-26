@@ -65,6 +65,8 @@ EVERY_PROJECT = frozenset(
         "C-45",
         "C-46",
         "D-249",
+        "C-47",
+        "C-48",
     }
 )
 # `question` is left out: the ledger stores it with secrets redacted, so it need not match.
