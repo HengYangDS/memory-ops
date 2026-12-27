@@ -110,7 +110,7 @@ There is no merged store and no sync between them.
   `hindsight/hindsight-gateway.py`, launchd `io.local.hindsight-gateway` at 00:30 daily, config
   `hindsight/hindsight-gateway.toml` linked at `~/.config/hindsight-gateway/config.toml`, state under
   `~/.local/state/hindsight-gateway/`. Each run consolidates every bank's waiting facts on
-  `dmxapi/claude-haiku-5-5` through the Claude Code login path (reasoning low), 5 banks at once, cost cap 32 yuan at
+  `claude-code-haiku-5-5` (Suhe.AI's Claude Code alias) through the Claude Code login path (reasoning low), 5 banks at once, cost cap 32 yuan at
   Anthropic's list price, deadline 120 minutes; it stops on a 401 or 403, after three failures in a row, past the cap
   or at the deadline. No bank is kept back: on the owner's word 「都走网关」 (D-241, 2026-12-24) the config's
   `excluded` list is empty, which is where any bank kept out again would be named. The local slice job reads its
@@ -140,6 +140,16 @@ There is no merged store and no sync between them.
   `ANTHROPIC_API_KEY` (`668f7ef`). The run from 04:56 to 05:40 then consolidated waiting 369 → 77: 428 calls, 9
   failed, 4.98 yuan, 36.7 minutes, and stopped on `bank failed` (Claude Code reported `API Error: 400` from
   Bedrock).
+- On 2026-12-27 the gateway's 00:30 run finished ok: 459 calls, 0 failed, 5.2 yuan, 24.1 minutes, waiting
+  384 → 3, still on `claude-haiku-5-5`. The 12-26 Bedrock `API Error: 400` was a `ValidationException: tools:
+List should have at least 1 item after validation, not 0` in `warnings.log` (23 times): Suhe.AI routes the
+  plain name to Bedrock, which rejects the empty tool list the Claude Code provider sends, while the alias
+  `claude-code-haiku-5-5` reaches the Anthropic-native path; the config was switched to it at 06:37
+  (`a79c149`, OpenSpec `gateway-haiku-cc`, archived `100a66b`) and takes effect on the next 00:30 run. The same
+  morning the API's `pending_consolidation` and the database's waiting count agreed bank by bank (255 = 255);
+  the 30-count difference seen on 12-26 was not reproduced. The pinned hindsight-embed package set (1.4.1)
+  resolves for Python 3.14 with wheels only (`uv pip compile` and `uv pip install --dry-run`: 219 packages, no
+  source build); it was not installed or switched.
 - What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
   new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
   21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day
