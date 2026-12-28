@@ -274,6 +274,7 @@ List should have at least 1 item after validation, not 0` in `warnings.log` (23 
   saving and search. The owner decided on 2026-12-24 00:16 not to stop it for now (「先不停」, D-235), so the local
   consolidation goes on as set. Removal is considered only after 14 days with no message missed and a ledger restore that
   worked.
-- Hindsight: the exports made before the clearing, `~/.local/state/hindsight-gateway-20261224/`, hold memory text; delete
-  them on 2026-12-31.
+- Hindsight: the exports made before the clearing, `~/.local/state/hindsight-gateway-20261224/`, were deleted on
+  2026-12-28 by the one-time task `hindsight-gateway-exports-20261231` run by hand (161 MB: `export/` with 21 zip
+  entries, `backup.log` and three `clear*.log`); the task entry and its folder were then removed.
 - Codex: check the cleanup after the next consolidation.
