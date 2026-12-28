@@ -150,6 +150,10 @@ List should have at least 1 item after validation, not 0` in `warnings.log` (23 
   the 30-count difference seen on 12-26 was not reproduced. The pinned hindsight-embed package set (1.4.1)
   resolves for Python 3.14 with wheels only (`uv pip compile` and `uv pip install --dry-run`: 219 packages, no
   source build); it was not installed or switched.
+- On 2026-12-28 the gateway's 00:30 run made the first run on `claude-code-haiku-5-5` and finished
+  ok: 1152 calls, 0 failed, 15.54 yuan, 46.1 minutes, waiting 901 → 43, no bank kept back. The
+  local slice job yielded its 02:22 pages slice with 4 tickets waiting, and at 04:32 was waiting
+  for rule 9's readings to hold (memory pressure 2).
 - What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
   new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
   21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day
