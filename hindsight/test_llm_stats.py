@@ -48,7 +48,10 @@ class MergeTest(unittest.TestCase):
         )
 
     def test_other_days_and_scopes_are_kept(self):
-        existing = [row("2026-12-10", "consolidation", 5), row("2026-12-11", "reflect", 3)]
+        existing = [
+            row("2026-12-10", "consolidation", 5),
+            row("2026-12-11", "reflect", 3),
+        ]
         fresh = [row("2026-12-11", "consolidation", 20)]
         merged = llm_stats.merge(existing, fresh, TODAY)
         self.assertEqual(len(merged), 3)
@@ -71,7 +74,11 @@ class MergeTest(unittest.TestCase):
         )
         self.assertEqual(
             [(r["date"], r["scope"]) for r in merged],
-            [("2026-12-10", "reflect"), ("2026-12-11", "consolidation"), ("2026-12-11", "reflect")],
+            [
+                ("2026-12-10", "reflect"),
+                ("2026-12-11", "consolidation"),
+                ("2026-12-11", "reflect"),
+            ],
         )
 
     def test_duration_columns_survive_merge(self):
@@ -91,7 +98,8 @@ class MergeTest(unittest.TestCase):
             back = llm_stats.read(path)
             self.assertEqual(list(back[0]), llm_stats.FIELDS)
             self.assertEqual(
-                (back[0]["scope"], back[0]["slow"], back[0]["max_ms"]), ("reflect", "1", "421000")
+                (back[0]["scope"], back[0]["slow"], back[0]["max_ms"]),
+                ("reflect", "1", "421000"),
             )
 
 
@@ -164,15 +172,22 @@ class StallTest(unittest.TestCase):
     def test_the_window_is_in_the_query(self):
         self.assertEqual(llm_stats.STALL_SQL.count(f"interval '{llm_stats.STALL_HOURS} hours'"), 2)
 
+    def test_held_by_the_gateway_is_not_a_stall(self):
+        self.assertIsNone(llm_stats.stall(0, 1606, held=True))
+
     def test_main_writes_the_rows_then_exits_with_the_stall(self):
         import tempfile
         from unittest import mock
 
-        answers = {llm_stats.SQL: [], llm_stats.STALL_SQL: [{"calls": 0, "waiting": 12}]}
+        answers = {
+            llm_stats.SQL: [],
+            llm_stats.STALL_SQL: [{"calls": 0, "waiting": 12}],
+        }
         with (
             tempfile.TemporaryDirectory() as d,
             mock.patch.object(llm_stats, "STATS", os.path.join(d, "stats.csv")),
             mock.patch.object(llm_stats.hsdb, "db", answers.__getitem__),
+            mock.patch.object(llm_stats, "gateway_held", lambda: False),
             mock.patch("builtins.print"),
         ):
             with self.assertRaises(SystemExit) as stop:
@@ -182,6 +197,45 @@ class StallTest(unittest.TestCase):
             (str(stop.exception), written),
             (llm_stats.stall(0, 12), [("consolidation", "0"), ("reflect", "0")]),
         )
+
+    def test_main_stays_silent_when_the_gateway_holds_consolidation(self):
+        import tempfile
+        from unittest import mock
+
+        answers = {
+            llm_stats.SQL: [],
+            llm_stats.STALL_SQL: [{"calls": 0, "waiting": 12}],
+        }
+        with (
+            tempfile.TemporaryDirectory() as d,
+            mock.patch.object(llm_stats, "STATS", os.path.join(d, "stats.csv")),
+            mock.patch.object(llm_stats.hsdb, "db", answers.__getitem__),
+            mock.patch.object(llm_stats, "gateway_held", lambda: True),
+            mock.patch("builtins.print"),
+        ):
+            llm_stats.main()
+            rows = [(r["scope"], r["calls"]) for r in llm_stats.read(llm_stats.STATS)]
+        self.assertEqual(rows, [("consolidation", "0"), ("reflect", "0")])
+
+    def test_gateway_held_delegates_to_the_slice_jobs_rule_and_state(self):
+        import json
+        import pathlib
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as d:
+            here = pathlib.Path(d)
+            (here / "hindsight-night.py").write_text(
+                "import json, pathlib\n"
+                "def load(p): return {'state': pathlib.Path(p).with_suffix('')}\n"
+                "def gateway_holds(cfg, now): return json.loads(cfg['state'].read_text())['ok']\n"
+            )
+            (here / "hindsight-night.toml").write_text("")
+            (here / "hindsight-night").write_text(json.dumps({"ok": True}))
+            with mock.patch.object(llm_stats, "HERE", here):
+                self.assertTrue(llm_stats.gateway_held())
+                (here / "hindsight-night").write_text(json.dumps({"ok": False}))
+                self.assertFalse(llm_stats.gateway_held())
 
 
 if __name__ == "__main__":

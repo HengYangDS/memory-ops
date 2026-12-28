@@ -24,13 +24,19 @@ dated snapshot of Hindsight's request log.
 from __future__ import annotations
 
 import csv
+import importlib.util
 import os
+import pathlib
 import sys
 import tempfile
+import time
 from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hsdb  # noqa: E402  (read-only SQL against Hindsight's own database)
+
+HERE = pathlib.Path(__file__).resolve().parent
+
 
 CAP = 8192
 SLOW_MS = 300_000  # the 300 s reflect wall default RETRO-20261211 Phase 3 asks about
@@ -90,10 +96,22 @@ def day_rows(found: list[dict], today: date) -> list[dict]:
     ]
 
 
-def stall(calls: int, waiting: int) -> str | None:
+def gateway_held() -> bool:
+    """Whether the slice job's own hold rule says the gateway holds consolidation now
+    (D-240). The rule and the state path live in hindsight-night.py and its config."""
+    spec = importlib.util.spec_from_file_location("hindsight_night", HERE / "hindsight-night.py")
+    if spec is None or spec.loader is None:
+        return False
+    night = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(night)
+    cfg = night.load(str(HERE / "hindsight-night.toml"))
+    return night.gateway_holds(cfg, time.time())
+
+
+def stall(calls: int, waiting: int, held: bool = False) -> str | None:
     """The reason to exit 1 when the last STALL_HOURS hold no consolidation call while
-    older facts wait."""
-    if calls or not waiting:
+    older facts wait, unless the gateway holds consolidation."""
+    if calls or not waiting or held:
         return None
     return (
         f"consolidation stalled: no consolidation call in {STALL_HOURS} h "
@@ -161,7 +179,7 @@ def main() -> None:
     line = judgement(rows, today)
     if line:
         print(line)
-    reason = stall(**{k: int(v) for k, v in hsdb.db(STALL_SQL)[0].items()})
+    reason = stall(**{k: int(v) for k, v in hsdb.db(STALL_SQL)[0].items()}, held=gateway_held())
     if reason:
         sys.exit(reason)
 
