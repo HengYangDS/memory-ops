@@ -529,6 +529,11 @@ class GatewayGate(unittest.TestCase):
         st["last_slice"] = "consolidation"
         self.assertEqual(self.decide(status="ok", finished=self.t - 3000), "pages")
 
+    def test_a_running_gateway_waits_before_a_page_slice(self):
+        self.hn.in_window = lambda c, now: True
+        self.assertIsNone(self.decide(status="running", started=self.t - 600))
+        self.assertEqual(self.decide(status="ok", finished=self.t - 3000), "pages")
+
 
 def page(pid, failed, refreshed, cap):
     def at(day):

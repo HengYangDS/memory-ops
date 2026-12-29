@@ -667,33 +667,35 @@ def page_slice_number(st: dict, night: str) -> int:
     return (done.get("count", 0) if done.get("night") == night else 0) + 1
 
 
-def gateway_holds(cfg: dict, now_ts: float) -> bool:
-    """True while the gateway job holds consolidation for the day (owner's D-240): its last
-    run finished ok within `gateway_hold_hours`, or is running and started less than
-    `gateway_stale_minutes` ago."""
+def gateway_state(cfg: dict, now_ts: float) -> tuple[bool, bool]:
+    """(holds consolidation, a run is in progress). A page slice waits during a run (12-29); the
+    hold is the last ok run within `gateway_hold_hours`, or a run started within the stale age."""
     try:
         gst = json.loads(pathlib.Path(cfg["gateway_state"]).expanduser().read_text())
     except (KeyError, OSError, ValueError):
-        return False
+        return False, False
     if gst.get("status") == "running":
-        return now_ts - (gst.get("started") or 0) < cfg.get("gateway_stale_minutes", 180) * 60
+        running = now_ts - (gst.get("started") or 0) < cfg.get("gateway_stale_minutes", 180) * 60
+        return running, running
     hold = cfg.get("gateway_hold_hours", 26) * 3600
-    return gst.get("status") == "ok" and now_ts - (gst.get("finished") or 0) < hold
+    return gst.get("status") == "ok" and now_ts - (gst.get("finished") or 0) < hold, False
 
 
 def decide(cfg: dict, now: dt.datetime, is_calm: bool, pending: int, st: dict) -> str | None:
     """The slice to queue now, or None. At night: consolidation first, then page slices until
     the night is closed or `page_slices_per_night` is reached (one when absent), with a
     consolidation slice between two page slices while facts are pending. While the gateway job
-    holds consolidation (owner's D-240), pending counts as zero: the local model runs no
-    consolidation slice and the night's page slices do not wait for one."""
+    holds consolidation (owner's D-240), pending counts as zero: no consolidation slice runs
+    locally and page slices do not wait for one; no page slice runs during a gateway run."""
     if not is_calm or now.timestamp() < st.get("cooldown_until", 0):
         return None
-    pending = 0 if gateway_holds(cfg, now.timestamp()) else pending
+    hold, running = gateway_state(cfg, now.timestamp())
+    pending = 0 if hold else pending
     night = night_of(cfg, now)
     number = page_slice_number(st, night)
     pages = (
         in_window(cfg, now)
+        and not running
         and st.get("pages_night") != night
         and number <= cfg.get("page_slices_per_night", 1)
         and (st.get("consolidated_night") == night or pending == 0)
@@ -713,10 +715,7 @@ def slice_run(cfg: dict, kind: str) -> int:
     number = page_slice_number(st, night)
     yields = kind == "consolidation" or number > 1
     press, swap = readings()
-    log(
-        cfg,
-        f"ADMITTED {kind} (pressure={press} swap={swap}GiB); Ollama {ollama_one_slot(cfg)}",
-    )
+    log(cfg, f"ADMITTED {kind} (pressure={press} swap={swap}GiB); Ollama {ollama_one_slot(cfg)}")
     if kind == "pages" and not in_window(cfg, now):
         log(cfg, "DONE pages: admitted after the window; nothing run")
         return 0
