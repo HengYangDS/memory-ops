@@ -49,6 +49,9 @@ There is no merged store and no sync between them.
   conversations whose folder resolves under the temp directory or `/tmp` (test-harness runs, since Codex and
   Hermes do not say who wrote a message; `9c9eac8`), and matches a Codex message stored before symphron 0.10.2
   under its completed item's id through `completed_id` (`79d8ff2`).
+  On 2026-12-29 it imports `hermes_chat` and `hermes_chats` from `symphron.extraction` after symphron 0.11.0 moved
+  them out of `extract_hermes` (the daily audit failed with ImportError at step 11; `1192b00`, test `fde2bd6`), and
+  counts a forked Claude Code conversation's copied words under the parent session's stored record (`b4f5494`).
 - Private Hermes chats have no folder, so the record names them one by one in `chats` of
   `~/.config/symphron/config.toml` (symphron 0.10.0): one on WeChat and one on WeCom, both with the owner alone. Their 50
   older messages were read in on 2026-12-23. The agent there is shown only the items that apply everywhere. The audit
@@ -154,6 +157,17 @@ List should have at least 1 item after validation, not 0` in `warnings.log` (23 
   ok: 1152 calls, 0 failed, 15.54 yuan, 46.1 minutes, waiting 901 → 43, no bank kept back. The
   local slice job yielded its 02:22 pages slice with 4 tickets waiting, and at 04:32 was waiting
   for rule 9's readings to hold (memory pressure 2).
+- On 2026-12-29 the gateway's 00:30 run failed at 01:05:46: 486 calls, 0 failed, 5.3 yuan,
+  35.8 minutes, waiting 760 → 370; 11 banks reported `ConnectionRefusedError [Errno 61]` on
+  `127.0.0.1:5433` and one a `TimeoutError`, and the state record says `bank failed`. The night
+  job had queued a page slice at 00:41:55 (admitted 00:42:18) during the run; the slice's
+  `set_api` reloads restarted the API and its embedded pg0 database four times (00:42:37,
+  01:13:32, 01:45:23, 01:46:17), which is also the API plist's 01:46 mtime. `gateway_holds()`
+  treated a running gateway only as a consolidation hold, so a page slice could start during
+  the run; on 12-27 and 12-28 the page slices began after the gateway had finished. The
+  gateway's own retry was left unchanged (its `db_utils` already retries `OSError`);
+  `hindsight-night.py` now refuses a page slice while a fresh gateway run is in progress
+  (`gateway_state()` returns hold and running; `117ca8a`, Change `night-pages-wait-gateway`).
 - What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
   new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
   21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day
