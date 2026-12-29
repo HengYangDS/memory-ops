@@ -267,8 +267,13 @@ def audit(conversations, serves, stored: Counter, delivered: set, since: str, un
 
 
 def main() -> int:
-    from symphron.extraction import extract_claude_code, extract_codex, read_hermes
-    from symphron.extraction.extract_hermes import hermes_chat, hermes_chats
+    from symphron.extraction import (
+        extract_claude_code,
+        extract_codex,
+        hermes_chat,
+        hermes_chats,
+        read_hermes,
+    )
     from symphron.record.config import records, serving
     from symphron.record.record import committed_entries
 
