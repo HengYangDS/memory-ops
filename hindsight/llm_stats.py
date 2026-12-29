@@ -105,7 +105,7 @@ def gateway_held() -> bool:
     night = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(night)
     cfg = night.load(str(HERE / "hindsight-night.toml"))
-    return night.gateway_holds(cfg, time.time())
+    return night.gateway_state(cfg, time.time())[0]
 
 
 def stall(calls: int, waiting: int, held: bool = False) -> str | None:

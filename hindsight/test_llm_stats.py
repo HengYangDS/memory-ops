@@ -228,7 +228,8 @@ class StallTest(unittest.TestCase):
             (here / "hindsight-night.py").write_text(
                 "import json, pathlib\n"
                 "def load(p): return {'state': pathlib.Path(p).with_suffix('')}\n"
-                "def gateway_holds(cfg, now): return json.loads(cfg['state'].read_text())['ok']\n"
+                "def gateway_state(cfg, now):\n"
+                "    return json.loads(cfg['state'].read_text())['ok'], False\n"
             )
             (here / "hindsight-night.toml").write_text("")
             (here / "hindsight-night").write_text(json.dumps({"ok": True}))
