@@ -63,6 +63,18 @@ class WordsAudit(unittest.TestCase):
         problems, inside, outside, read = self.run_audit({self.transcript("a"): said}, said)
         self.assertEqual((problems, inside, dict(outside), read), ([], 2, {}, 1))
 
+    def test_a_message_stored_under_another_session_is_found(self):
+        said = [message(1), message(2)]
+        stored = [message(1) | {"session": "parent"}, message(2)]
+        problems, inside, *_ = self.run_audit({self.transcript("a"): said}, stored=stored)
+        self.assertEqual((problems, inside), ([], 2))
+
+    def test_a_message_with_the_same_time_but_another_id_is_still_missed(self):
+        said = [message(1)]
+        stored = [message(2) | {"session": "parent"}]
+        problems, *_ = self.run_audit({self.transcript("a"): said}, stored=stored)
+        self.assertEqual(problems, ["MISSED  claude-code a in /work/in: 1 of 1"])
+
     def test_one_answer_of_a_form_missing_is_reported(self):
         answers = [message(1, "control", index=0), message(1, "control", index=1)]
         problems, *_ = self.run_audit({self.transcript("abcdefghij"): answers}, answers[:1])

@@ -218,21 +218,31 @@ def temporary(cwd: str | None) -> bool:
 
 
 def missing(messages: list[dict], stored: Counter) -> int:
-    """How many messages the ledger does not hold: by their own key, or, for a Codex message
+    """How many messages the ledger does not hold: by their own key, by the same message under
+    another session (a forked conversation copies its parent's history), or, for a Codex message
     stored before symphron 0.10.2 under its completed item's id, by that id."""
     by_id = Counter()
+    across = Counter()
     for k, n in stored.items():
         by_id[(k[0], k[1], k[2], k[4])] += n
+        if k[2] is not None:
+            across[(k[0], k[2], k[3], k[4])] += n
     left, count = Counter(stored), 0
     for m in messages:
         k = key(m)
         if left[k]:
             left[k] -= 1
             by_id[(k[0], k[1], k[2], k[4])] -= 1
+            if k[2] is not None:
+                across[(k[0], k[2], k[3], k[4])] -= 1
             continue
         alias = (m.get("agent"), m.get("session"), m.get("completed_id"), m.get("index"))
         if m.get("completed_id") and by_id[alias]:
             by_id[alias] -= 1
+            continue
+        other = (m.get("agent"), m.get("message_id"), m.get("timestamp"), m.get("index"))
+        if m.get("message_id") is not None and across[other]:
+            across[other] -= 1
             continue
         count += 1
     return count
