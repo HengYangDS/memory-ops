@@ -14,6 +14,9 @@ checks or its output.
 
 - Import the two functions from `symphron.extraction`, the package's public re-export, beside
   `extract_claude_code`, `extract_codex` and `read_hermes`.
+- Keep every symphron import in `symphron_api()` so the unit test can call the same imports; the
+  test runs it under symphron's own interpreter (found through `~/.local/bin/symphron`) and skips
+  when that is not installed.
 
 ## Risks / Trade-offs
 

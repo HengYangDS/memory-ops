@@ -11,7 +11,10 @@ audit produced no result.
 ## What Changes
 
 - `intent/words_audit.py`: import `hermes_chat` and `hermes_chats` from `symphron.extraction`
-  beside the other extractors.
+  beside the other extractors; the symphron imports move into one `symphron_api()` function.
+- `intent/test_words_audit.py`: a regression test calls `symphron_api()` with symphron's own
+  interpreter and skips when symphron is not installed, so a renamed export shows in `mise run
+check` on this host.
 
 ## Capabilities
 
@@ -25,4 +28,4 @@ None. `.openspec.yaml` sets `skip_specs: true`.
 
 ## Impact
 
-`intent/words_audit.py` only.
+`intent/words_audit.py` and `intent/test_words_audit.py` only.

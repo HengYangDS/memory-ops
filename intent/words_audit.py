@@ -266,7 +266,8 @@ def audit(conversations, serves, stored: Counter, delivered: set, since: str, un
     return problems, inside, outside, read
 
 
-def main() -> int:
+def symphron_api():
+    """The symphron names the audit calls; one import point so a test catches a renamed export."""
     from symphron.extraction import (
         extract_claude_code,
         extract_codex,
@@ -276,6 +277,30 @@ def main() -> int:
     )
     from symphron.record.config import records, serving
     from symphron.record.record import committed_entries
+
+    return (
+        extract_claude_code,
+        extract_codex,
+        hermes_chat,
+        hermes_chats,
+        read_hermes,
+        records,
+        serving,
+        committed_entries,
+    )
+
+
+def main() -> int:
+    (
+        extract_claude_code,
+        extract_codex,
+        hermes_chat,
+        hermes_chats,
+        read_hermes,
+        records,
+        serving,
+        committed_entries,
+    ) = symphron_api()
 
     now = dt.datetime.now(dt.UTC)
     days = int(sys.argv[1]) if len(sys.argv) > 1 else 3

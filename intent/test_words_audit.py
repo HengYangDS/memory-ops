@@ -5,6 +5,7 @@ import importlib.util
 import json
 import pathlib
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 
@@ -226,6 +227,24 @@ class WordsAudit(unittest.TestCase):
         path = self.folder / "none.jsonl"
         path.write_text('{"type":"summary"}\n')
         self.assertIsNone(words_audit.first_cwd(path))
+
+
+class SymphronApi(unittest.TestCase):
+    def test_the_symphron_names_the_audit_uses_still_exist(self):
+        link = pathlib.Path.home() / ".local/bin/symphron"
+        python = link.resolve().parent / "python"
+        if not link.exists() or not python.exists():
+            self.skipTest("symphron is not installed on this host")
+        code = (
+            "import importlib.util\n"
+            "path = " + repr(str(HERE / "words_audit.py")) + "\n"
+            "spec = importlib.util.spec_from_file_location('words_audit', path)\n"
+            "module = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(module)\n"
+            "assert all(map(callable, module.symphron_api()))\n"
+        )
+        found = subprocess.run([str(python), "-I", "-c", code], capture_output=True, text=True)
+        self.assertEqual(found.returncode, 0, found.stderr)
 
 
 if __name__ == "__main__":
