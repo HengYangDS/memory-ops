@@ -3,6 +3,7 @@ tags = ["v*"]
 
 [release]
 license = "MIT"
+mirror = "accepted_ff"
 
 [[publication.peers]]
 id = "github"
