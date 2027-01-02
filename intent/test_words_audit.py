@@ -39,7 +39,7 @@ class WordsAudit(unittest.TestCase):
         path.write_text('{"type":"summary"}\nnot json "cwd"\n' + json.dumps({"cwd": cwd}) + "\n")
         return path
 
-    def run_audit(self, conversations, stored=(), delivered=None, agent="claude-code"):
+    def run_audit(self, conversations, stored=(), delivered=None, agent="claude-code", served=None):
         def read(path):
             found = conversations[path]
             if isinstance(found, Exception):
@@ -51,7 +51,7 @@ class WordsAudit(unittest.TestCase):
                 (agent, path.stem, lambda p=path: words_audit.first_cwd(p), lambda p=path: read(p))
                 for path in conversations
             ],
-            lambda _session, cwd: cwd == "/work/in",
+            served or (lambda _session, cwd: cwd == "/work/in"),
             collections.Counter(words_audit.key(m) for m in stored),
             {path.stem for path in conversations} if delivered is None else delivered,
             SINCE,
@@ -108,6 +108,33 @@ class WordsAudit(unittest.TestCase):
             {self.transcript("a", tempfile.gettempdir()): [message(1)]}
         )
         self.assertEqual((problems, inside, dict(outside)), ([], 0, {}))
+
+    def test_a_temporary_folder_is_left_out_where_a_record_serves_it(self):
+        problems, inside, outside, _ = self.run_audit(
+            {self.transcript("a", tempfile.gettempdir()): [message(1)]},
+            served=lambda _session, cwd: True,
+        )
+        self.assertEqual((problems, inside, dict(outside)), ([], 0, {}))
+
+    def test_a_skills_audit_run_in_a_worktree_is_a_harness_run_not_the_owners(self):
+        run = (
+            "/work/agent-skills-worktrees/20261231-ddwg-pin-v114/skills-audit/"
+            "l2-20261231-ddwg-update/runs/data-department-work/codex/work"
+        )
+        problems, inside, outside, _ = self.run_audit(
+            {self.transcript("a", run): [message(1)]}, served=lambda _session, cwd: True
+        )
+        self.assertEqual((problems, inside, dict(outside)), ([], 0, {}))
+
+    def test_a_conversation_in_another_worktree_folder_is_still_the_owners(self):
+        folder = "/work/agent-skills-worktrees/20270102-some-task"
+        problems, inside, outside, _ = self.run_audit(
+            {self.transcript("a", folder): [message(1)]}, served=lambda _session, cwd: True
+        )
+        self.assertEqual(
+            (problems, inside),
+            ([f"MISSED  claude-code a in {folder}: 1 of 1"], 1),
+        )
 
     def test_a_codex_message_stored_under_its_completed_item_id_is_found(self):
         said = [message(1, "pending", agent="codex") | {"completed_id": "item-1"}]
