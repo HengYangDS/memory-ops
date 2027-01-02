@@ -168,6 +168,21 @@ List should have at least 1 item after validation, not 0` in `warnings.log` (23 
   gateway's own retry was left unchanged (its `db_utils` already retries `OSError`);
   `hindsight-night.py` now refuses a page slice while a fresh gateway run is in progress
   (`gateway_state()` returns hold and running; `117ca8a`, Change `night-pages-wait-gateway`).
+- Power-loss protection for the pg0 database (2027-01-02). The host lost power abruptly at 22:08 on
+  2027-01-01; on the next boot PostgreSQL refused to start with `PANIC: could not locate a valid
+checkpoint record at 36B/D7973F18` (the 8 KB WAL page holding the record was zeroed; the 22:06:54
+  checkpoint had completed). The database was recovered at 09:30 with `pg_resetwal` after copying
+  `pg_control` and `pg_wal` to `~/.local/state/hindsight-recovery/20270102-wal/`, losing at most the
+  writes of 22:06:44–22:08:44. On the owner's request the audit session added
+  `wal_sync_method=fsync_writethrough` to `HINDSIGHT_API_DATABASE_URL` in
+  `~/.hindsight/profiles/coding-agent.env` line 1028
+  (`pg0://hindsight-embed-coding-agent?fsync=on&wal_sync_method=fsync_writethrough`; backup
+  `coding-agent.env.bak-20270102-pre-walsync`), because on macOS the default `open_datasync` does
+  not issue `F_FULLFSYNC` and only `fsync_writethrough` flushes the WAL to disk. The API was
+  restarted at 11:54:02 and `pg_settings` shows `fsync`, `synchronous_commit`, `full_page_writes`
+  on and `wal_sync_method` `fsync_writethrough`. Recovery after a real power loss was not tested.
+  The setting is in no repository template and is lost if an upgrade or reinstall rewrites the
+  env file.
 - What the backlog delays, as the aigw-cli session saw it: a search over stored facts (`hindsight memory recall`) finds a
   new document at once; `hindsight_reflect` and the pages do not. Its retrospective of 12-23, stored word for word at
   21:18 (12,626 characters, 16 memory units), came first in a recall at 23:50, while reflect found no record of that day
